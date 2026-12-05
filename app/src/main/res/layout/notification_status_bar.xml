@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v302 手机状态栏插件：系统通知栏里的媒体条。
+     封面 + 歌名/歌手/当前歌词 + 上一曲/播放/下一曲，全部由 MusicService 用 RemoteViews 更新。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/nsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#FF1A222D"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="12dp"
+    android:paddingRight="8dp"
+    android:paddingTop="9dp"
+    android:paddingBottom="9dp">
+
+    <ImageView
+        android:id="@+id/nsCover"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/bg_cover_circle"
+        android:contentDescription="封面"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/nsTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="YUMI MUSIC"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/nsArtist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="车载音乐"
+            android:textColor="#B3FFFFFF"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/nsLyric"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text=""
+            android:textColor="#FFFFBA00"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/nsPrev"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_marginLeft="2dp"
+        android:contentDescription="上一曲"
+        android:scaleType="fitCenter" />
+
+    <ImageView
+        android:id="@+id/nsPlay"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:layout_marginLeft="2dp"
+        android:layout_marginRight="2dp"
+        android:contentDescription="播放"
+        android:scaleType="fitCenter" />
+
+    <ImageView
+        android:id="@+id/nsNext"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:contentDescription="下一曲"
+        android:scaleType="fitCenter" />
+</LinearLayout>

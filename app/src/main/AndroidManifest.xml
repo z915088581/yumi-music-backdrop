@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 13+ 媒体读取；旧系统回落到 READ_EXTERNAL_STORAGE -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/icon_style_brand"
+        android:label="YUMI Backdrop"
+        android:largeHeap="true"
+        android:hardwareAccelerated="true"
+        android:usesCleartextTraffic="true"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/YumiModernTheme">
+
+        <!-- 新前端入口：Jetpack Compose + Material 3 -->
+        <activity
+            android:name=".app.YumiActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:screenOrientation="unspecified"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true"
+            android:theme="@style/YumiModernTheme" />
+
+        <!-- 桌面图标用 activity-alias 切换；统一指向新前端 -->
+        <activity-alias android:name=".IconDefault"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="true"
+            android:icon="@drawable/icon_style_brand" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconAmber"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="false"
+            android:icon="@drawable/icon_style_amber" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconMint"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="false"
+            android:icon="@drawable/icon_style_mint" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconViolet"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="false"
+            android:icon="@drawable/icon_style_violet" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconIce"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="false"
+            android:icon="@drawable/icon_style_ice" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconCoral"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="false"
+            android:icon="@drawable/icon_style_coral" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconGold"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="false"
+            android:icon="@drawable/icon_style_gold" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconSilver"
+            android:targetActivity=".app.YumiActivity"
+            android:exported="true" android:enabled="false"
+            android:icon="@drawable/icon_style_silver" android:label="YUMI Backdrop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 旧版车机界面保留为内部历史入口，不再作为启动页 -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:screenOrientation="unspecified"
+            android:launchMode="standard"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:exported="false" />
+
+        <activity
+            android:name=".SplashActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="unspecified"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
+            android:theme="@style/YumiTheme"
+            android:exported="false" />
+
+        <activity
+            android:name=".AccountCenterActivity"
+            android:label="账号中心"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="unspecified"
+            android:resizeableActivity="true"
+            android:theme="@style/YumiTheme" />
+
+        <activity
+            android:name=".SkinMarketActivity"
+            android:label="在线皮肤商店"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="unspecified"
+            android:resizeableActivity="true"
+            android:theme="@style/YumiTheme" />
+
+        <activity
+            android:name=".YumiGalleryActivity"
+            android:label="全界面组件库"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:resizeableActivity="true"
+            android:theme="@style/YumiTheme" />
+
+        <activity
+            android:name=".MiyoActivity"
+            android:label="MIYO 音乐交友"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:screenOrientation="behind"
+            android:resizeableActivity="true"
+            android:theme="@style/YumiTheme" />
+
+        <activity
+            android:name=".CrashActivity"
+            android:process=":crash"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="YUMI 崩溃恢复"
+            android:launchMode="singleTop"
+            android:theme="@style/CrashTheme" />
+        <activity
+            android:name=".CrashHistoryActivity"
+            android:process=":crash"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="YUMI 历史版本"
+            android:launchMode="singleTop"
+            android:theme="@style/CrashTheme" />
+
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="${applicationId}.apk"
+            android:exported="false"
+            android:process=":crash"
+            android:grantUriPermissions="true" />
+
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- 在线更新下载的 APK 通过 FileProvider 交给系统安装器 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+
+        <!-- 播放服务：Android 14+ 必须声明前台服务类型 -->
+        <service
+            android:name=".MusicService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+                <action android:name="yumi.wheel.CMD" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

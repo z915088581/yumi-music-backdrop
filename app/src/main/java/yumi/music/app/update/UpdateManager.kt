@@ -1,0 +1,405 @@
+package yumi.music.app.update
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import yumi.music.BuildConfig
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
+
+data class UpdateInfo(
+    val version: String,
+    val tag: String,
+    val notes: String,
+    val apkUrl: String,
+    val size: Long,
+)
+
+sealed interface UpdateCheck {
+    data class Latest(val version: String) : UpdateCheck
+    data class Available(val info: UpdateInfo) : UpdateCheck
+    data class Failed(val message: String) : UpdateCheck
+}
+
+class UpdateManager(private val context: Context) {
+
+    private companion object {
+        const val MIN_RANGE_BYTES = 4L * 1024 * 1024
+    }
+
+    private val apiUrl =
+        "https://api.github.com/repos/z915088581/yumi-music-backdrop/releases/latest"
+    private val latestUrl =
+        "https://github.com/z915088581/yumi-music-backdrop/releases/latest"
+
+    suspend fun check(): UpdateCheck = withContext(Dispatchers.IO) {
+        val picker = MirrorPicker(context)
+        // 先实测 GitHub API 的直连/镜像入口；gh-proxy 等节点通常能绕过 API 限额。
+        val apiEndpoint = picker.fastestForApi(apiUrl)
+        val viaApi = runCatching { checkApi(apiEndpoint) }.getOrNull()
+        if (viaApi is UpdateCheck.Available || viaApi is UpdateCheck.Latest) {
+            return@withContext viaApi
+        }
+        // API 被限额时，用当前镜像再读 releases/latest 页面；最后才退回直连。
+        val pageEndpoint = if (apiEndpoint.direct) {
+            GITHUB_ENDPOINTS.firstOrNull { !it.direct } ?: apiEndpoint
+        } else {
+            apiEndpoint
+        }
+        val viaPage = runCatching { checkByRedirect(pageEndpoint) }.getOrNull()
+        if (viaPage is UpdateCheck.Available || viaPage is UpdateCheck.Latest) {
+            return@withContext viaPage
+        }
+        runCatching { checkByRedirect(GITHUB_ENDPOINTS.first()) }.getOrElse {
+            UpdateCheck.Failed(it.message ?: "检查更新失败")
+        }
+    }
+
+    private fun checkApi(endpoint: GitHubEndpoint): UpdateCheck {
+        val conn = openGitHubConnection(endpoint.wrap(apiUrl), null, 12_000, 20_000)
+        return try {
+            if (conn.responseCode !in 200..299) error("GitHub API ${conn.responseCode}")
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(body)
+            val tag = json.optString("tag_name").removePrefix("v")
+            val notes = json.optString("body").trim()
+            val assets = json.optJSONArray("assets")
+            var apkUrl = ""
+            var size = 0L
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    val name = a.optString("name")
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        apkUrl = a.optString("browser_download_url")
+                        size = a.optLong("size")
+                        break
+                    }
+                }
+            }
+            if (tag.isBlank() || apkUrl.isBlank()) error("最新 Release 里没有 APK")
+            if (isNewer(tag, BuildConfig.VERSION_NAME)) {
+                UpdateCheck.Available(UpdateInfo(tag, "v$tag", notes, apkUrl, size))
+            } else {
+                UpdateCheck.Latest(tag)
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun checkByRedirect(endpoint: GitHubEndpoint): UpdateCheck = runCatching {
+        val conn = openGitHubConnection(endpoint.wrap(latestUrl), null, 12_000, 20_000)
+        try {
+            val code = conn.responseCode
+            if (code !in 200..399) error("GitHub $code")
+            val location = conn.getHeaderField("Location") ?: conn.url.toString()
+            var tag = Regex("/tag/([^/]+)").find(location)
+                ?.groupValues?.get(1)?.removePrefix("v")
+            if (tag == null && code == 200) {
+                // 有的镜像直接把 releases/latest 渲染成 HTML，不返回 Location。
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                tag = Regex("releases/tag/v?([0-9][0-9.]*)").find(body)
+                    ?.groupValues?.get(1)?.removePrefix("v")
+            }
+            if (tag.isNullOrBlank()) error("无法解析最新版本")
+            if (isNewer(tag, BuildConfig.VERSION_NAME)) {
+                val apkUrl =
+                    "https://github.com/z915088581/yumi-music-backdrop/releases/download/v$tag/YUMI-MUSIC-$tag-android.apk"
+                UpdateCheck.Available(UpdateInfo(tag, "v$tag", "", apkUrl, 0))
+            } else {
+                UpdateCheck.Latest(tag)
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrElse { UpdateCheck.Failed(it.message ?: "检查更新失败") }
+
+    suspend fun download(
+        info: UpdateInfo,
+        onProgress: (Float) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val target = File(dir, "YUMI-MUSIC-${info.version}.apk")
+        val part = File(dir, "YUMI-MUSIC-${info.version}.part")
+        part.delete()
+        onProgress(-1f)
+
+        val picker = MirrorPicker(context)
+        val best = picker.fastestForDownload(info.apkUrl)
+        // 直连被墙时不能只试 direct：把其余镜像全部作为后备，避免一次超时就宣告下载失败。
+        val candidates = listOf(best) + GITHUB_ENDPOINTS.filter { it.id != best.id }
+        var total = info.size
+
+        var completed = false
+        var lastError: Throwable? = null
+        for (endpoint in candidates) {
+            try {
+                part.delete()
+                if (total <= 0) {
+                    val probe = probeDownload(info, endpoint)
+                    total = probe.total
+                }
+                if (total >= MIN_RANGE_BYTES) {
+                    val ranged = runCatching {
+                        downloadRanged(endpoint.wrap(info.apkUrl), total, part, onProgress)
+                    }.exceptionOrNull()
+                    if (ranged != null) {
+                        lastError = ranged
+                        part.delete()
+                    }
+                }
+                if (!part.exists() || part.length() <= 0 || (total > 0 && part.length() != total)) {
+                    part.delete()
+                    downloadSingle(endpoint.wrap(info.apkUrl), total, part, onProgress)
+                }
+                if (part.exists() && part.length() > 0 && (total <= 0 || part.length() == total)) {
+                    completed = true
+                    break
+                }
+            } catch (t: Throwable) {
+                lastError = t
+                part.delete()
+            }
+        }
+        if (!completed) {
+            throw lastError ?: IllegalStateException("下载失败")
+        }
+
+        if (total > 0 && part.length() != total) {
+            error("更新包不完整（${part.length()} / $total 字节）")
+        }
+        if (target.exists()) target.delete()
+        if (!part.renameTo(target)) error("无法保存更新包")
+        verifyApkSignature(target)
+        target
+    }
+
+    private data class DownloadProbe(
+        val url: String,
+        val total: Long,
+        val supportsRange: Boolean,
+    )
+
+    private fun probeDownload(info: UpdateInfo, endpoint: GitHubEndpoint): DownloadProbe {
+        val conn = openGitHubConnection(endpoint.wrap(info.apkUrl), "bytes=0-0")
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) error("探测更新包 HTTP $code")
+            val total = totalFrom(conn, info.size)
+            DownloadProbe(
+                url = conn.url.toString(),
+                total = total,
+                supportsRange = code == 206
+                    && total > 0
+                    && conn.getHeaderField("Accept-Ranges")?.contains("bytes", true) == true,
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** 4 路 Range 并发；GitHub 单连接经常被限速，分段后通常能快数倍。 */
+    private suspend fun downloadRanged(
+        url: String,
+        total: Long,
+        target: File,
+        onProgress: (Float) -> Unit,
+    ) = coroutineScope {
+        val segmentCount = 8
+        val segmentSize = (total + segmentCount - 1) / segmentCount
+        val done = AtomicLong(0)
+        val lastReport = AtomicLong(0)
+        val segments = (0 until segmentCount).mapNotNull { i ->
+            val start = i * segmentSize
+            if (start >= total) return@mapNotNull null
+            val end = minOf(total - 1, start + segmentSize - 1)
+            Triple(start, end, File("${target.absolutePath}.$i"))
+        }
+        try {
+            segments.map { (start, end, file) ->
+                async(Dispatchers.IO) {
+                    downloadSegment(url, start, end, file, total, done, lastReport, onProgress)
+                }
+            }.awaitAll()
+            FileOutputStream(target).use { out ->
+                segments.forEach { (_, _, file) ->
+                    FileInputStream(file).use { input ->
+                        val buffer = ByteArray(512 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            out.write(buffer, 0, read)
+                        }
+                    }
+                }
+                out.fd.sync()
+            }
+        } finally {
+            segments.forEach { (_, _, file) -> file.delete() }
+        }
+    }
+
+    private fun downloadSegment(
+        url: String,
+        start: Long,
+        end: Long,
+        target: File,
+        total: Long,
+        done: AtomicLong,
+        lastReport: AtomicLong,
+        onProgress: (Float) -> Unit,
+    ) {
+        val conn = openGitHubConnection(url, "bytes=$start-$end")
+        try {
+            val code = conn.responseCode
+            if (code != 206) error("分段 HTTP $code")
+            val expected = end - start + 1
+            FileOutputStream(target).use { out ->
+                conn.inputStream.use { input ->
+                    val buffer = ByteArray(512 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        report(done.addAndGet(read.toLong()), total, lastReport, onProgress)
+                    }
+                }
+                out.fd.sync()
+            }
+            if (target.length() != expected) {
+                error("分段不完整（${target.length()} / $expected）")
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun downloadSingle(
+        url: String,
+        knownTotal: Long,
+        target: File,
+        onProgress: (Float) -> Unit,
+    ) {
+        val conn = openGitHubConnection(url, null)
+        try {
+            if (conn.responseCode !in 200..299) error("下载失败 HTTP ${conn.responseCode}")
+            val total = totalFrom(conn, knownTotal)
+            val done = AtomicLong(0)
+            val lastReport = AtomicLong(0)
+            onProgress(if (total > 0) 0f else -1f)
+            conn.inputStream.use { input ->
+                FileOutputStream(target).use { out ->
+                    val buffer = ByteArray(512 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        report(done.addAndGet(read.toLong()), total, lastReport, onProgress)
+                    }
+                    out.fd.sync()
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * 镜像节点是第三方传输层，下载完成后必须核对包名与签名，
+     * 与当前已安装的 YUMI MUSIC 不一致就拒绝安装。
+     */
+    private fun verifyApkSignature(file: File) {
+        val pm = context.packageManager
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        val archive = pm.getPackageArchiveInfo(file.absolutePath, flags)
+            ?: error("更新包无法解析")
+        if (archive.packageName != context.packageName) error("更新包包名不一致")
+        val incoming = archive.signingInfo?.apkContentsSigners
+        val installed = pm.getPackageInfo(context.packageName, flags)
+            .signingInfo?.apkContentsSigners
+        if (incoming.isNullOrEmpty() || installed.isNullOrEmpty()) error("更新包缺少签名")
+        val incomingSet = signerHashes(incoming)
+        val installedSet = signerHashes(installed)
+        if (incomingSet.isEmpty() || incomingSet != installedSet) error("更新包签名不一致")
+    }
+
+    private fun signerHashes(signers: Array<android.content.pm.Signature>): Set<String> {
+        return signers.map { signature ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        }.toSet()
+    }
+
+    private fun totalFrom(conn: HttpURLConnection, fallback: Long): Long {
+        val contentRange = conn.getHeaderField("Content-Range").orEmpty()
+        val rangeTotal = Regex("/(\\d+)\\s*$").find(contentRange)
+            ?.groupValues?.get(1)?.toLongOrNull()
+        return rangeTotal
+            ?: conn.contentLengthLong.takeIf { it > 0 }
+            ?: fallback
+    }
+
+    private fun report(
+        done: Long,
+        total: Long,
+        lastReport: AtomicLong,
+        onProgress: (Float) -> Unit,
+    ) {
+        val now = System.currentTimeMillis()
+        if (now - lastReport.get() < 120 && (total <= 0 || done < total)) return
+        lastReport.set(now)
+        onProgress(
+            if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else -1f,
+        )
+    }
+
+    fun canInstall(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    fun installPermissionIntent(): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            .setData(Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun install(file: File): Result<Unit> = runCatching {
+        require(file.exists() && file.length() > 0) { "更新包不存在" }
+        val uri: Uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.update",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    private fun isNewer(latest: String, current: String): Boolean {
+        val a = latest.split('.').map { it.toIntOrNull() ?: 0 }
+        val b = current.split('.').map { it.toIntOrNull() ?: 0 }
+        val max = maxOf(a.size, b.size)
+        for (i in 0 until max) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+}

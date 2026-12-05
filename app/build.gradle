@@ -1,0 +1,103 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'yumi.music'
+    compileSdk 35
+    // 显式固定：避免 AGP 默认要求本机未安装的 Build Tools 34.0.0
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId "yumi.music.backdrop"
+        // 现代前端基线：Android 10（API 29）及以上
+        minSdk 29
+        targetSdk 35
+        // 历史版本包统一 999999，安装器才允许低版本覆盖；新旧由 versionName 判断
+        versionCode 999999
+        versionName "2.11.1"
+    }
+
+    // 开源仓库不提交签名文件：本地放置 yumi.keystore + keystore.properties 时走正式签名，
+    // 可覆盖安装 1.x 版本；两者都不存在时回落 debug 签名，仍可直接安装测试。
+    // 密码只存放于不入库的 keystore.properties，不要写进本文件。
+    signingConfigs {
+        release {
+            def propsFile = rootProject.file('keystore.properties')
+            def props = new Properties()
+            if (propsFile.exists()) {
+                propsFile.withInputStream { props.load(it) }
+            }
+            def storeFileRel = props.getProperty('storeFile')
+            def ks = storeFileRel ? rootProject.file(storeFileRel) : file('yumi.keystore')
+            if (ks.exists() && props.getProperty('storePassword')) {
+                storeFile ks
+                storePassword props.getProperty('storePassword')
+                keyAlias props.getProperty('keyAlias')
+                keyPassword props.getProperty('keyPassword')
+            } else {
+                initWith signingConfigs.debug
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    packaging {
+        resources {
+            excludes += '/META-INF/{AL2.0,LGPL2.1}'
+        }
+    }
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2025.11.00')
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7'
+
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+
+    // 液态玻璃：Kyant0/AndroidLiquidGlass 的 Backdrop 引擎（Apache-2.0）
+    implementation 'io.github.kyant0:backdrop:1.0.0'
+
+    implementation 'io.coil-kt:coil-compose:2.7.0'
+
+    // 分享海报上的下载二维码，纯本地生成，不依赖网络
+    implementation 'com.google.zxing:core:3.5.3'
+
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+}

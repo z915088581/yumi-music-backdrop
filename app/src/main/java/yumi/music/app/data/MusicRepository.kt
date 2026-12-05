@@ -1,0 +1,191 @@
+package yumi.music.app.data
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import yumi.music.Api
+import yumi.music.MusicService
+import yumi.music.SourceHub
+import yumi.music.model.CatalogItem
+import yumi.music.model.Lyric
+import yumi.music.model.Song
+import yumi.music.store.FavoritesStore
+import yumi.music.store.PlaylistStore
+import yumi.music.store.RecentlyStore
+import yumi.music.store.SearchHistory
+import yumi.music.store.SkinStore
+
+/**
+ * 前端 ↔ 后端唯一入口。
+ *
+ * 网络、音源、播放、持久化仍然完全复用原有 SourceHub / Api / store 层，
+ * 这里只做 Android 线程调度、数据类型收敛和少量 UI 需要的聚合，
+ * 不复制任何取流 / 解灰 / 歌词逻辑。
+ */
+class MusicRepository(context: Context) {
+
+    private val app = context.applicationContext
+    private val favorites = FavoritesStore(app)
+    private val playlists = PlaylistStore(app)
+    private val recent = RecentlyStore(app)
+    private val searchHistory = SearchHistory(app)
+    private val skin = SkinStore(app)
+    private val lock = Any()
+
+    init {
+        Api.setSrcPref(skin.srcPref)
+        Api.setQualityPref(skin.quality)
+        // 让系统通知栏的收藏按钮也走同一份收藏数据
+        MusicService.favStore = favorites
+    }
+
+    // ---------------- 首页 / 发现 ----------------
+
+    suspend fun loadHome(limit: Int = 12): HomeFeed = withContext(Dispatchers.IO) {
+        val songs = runCatching { Api.getToplistSongs() }.getOrDefault(emptyList())
+        val lists = runCatching { Api.getHotPlaylists(limit) }.getOrDefault(emptyList())
+        HomeFeed(playlists = lists, songs = songs)
+    }
+
+    suspend fun loadPlaylistSongs(id: Long): List<Song> = withContext(Dispatchers.IO) {
+        runCatching { Api.getPlaylistDetail(id) }.getOrDefault(emptyList())
+    }
+
+    suspend fun search(keyword: String): List<Song> = withContext(Dispatchers.IO) {
+        Api.search(keyword)
+    }
+
+    suspend fun loadLyrics(song: Song): List<Lyric> = withContext(Dispatchers.IO) {
+        runCatching { Api.getLyricLines(song) }.getOrDefault(emptyList())
+    }
+
+    // ---------------- 收藏 ----------------
+
+    fun favorites(): List<Song> = synchronized(lock) {
+        runCatching { favorites.getAll() }.getOrDefault(emptyList())
+    }
+
+    fun isFavorite(song: Song): Boolean = synchronized(lock) {
+        runCatching { favorites.isFav(song.id) }.getOrDefault(false)
+    }
+
+    /** @return 操作后是否已收藏 */
+    fun toggleFavorite(song: Song): Boolean = synchronized(lock) {
+        val now = runCatching {
+            if (favorites.isFav(song.id)) {
+                favorites.remove(song.id)
+                false
+            } else {
+                favorites.add(song)
+                true
+            }
+        }.getOrDefault(false)
+        now
+    }
+
+    // ---------------- 最近播放 ----------------
+
+    fun recentSongs(): List<Song> = runCatching { recent.getAll() }.getOrDefault(emptyList())
+
+    fun recordRecent(song: Song) {
+        runCatching { recent.record(song) }
+    }
+
+    fun clearRecent() {
+        runCatching { recent.clear() }
+    }
+
+    // ---------------- 我的歌单 ----------------
+
+    fun playlists(): List<PlaylistInfo> = synchronized(lock) {
+        runCatching {
+            playlists.names().map { name ->
+                val songs = playlists.songsOf(name)
+                PlaylistInfo(
+                    name = name,
+                    count = songs.size,
+                    cover = songs.firstOrNull()?.picUrl.orEmpty(),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun playlistSongs(name: String): List<Song> = synchronized(lock) {
+        runCatching { playlists.songsOf(name) }.getOrDefault(emptyList())
+    }
+
+    fun createPlaylist(name: String): Boolean = synchronized(lock) {
+        runCatching { playlists.add(name) }.getOrDefault(false)
+    }
+
+    fun removePlaylist(name: String) {
+        synchronized(lock) { runCatching { playlists.remove(name) } }
+    }
+
+    fun addToPlaylist(name: String, song: Song): Boolean = synchronized(lock) {
+        runCatching { playlists.addSong(name, song) }.getOrDefault(false)
+    }
+
+    /** 批量导入：返回真正新增的曲目数，不限制总曲目数量。 */
+    fun addSongsToPlaylist(name: String, songs: List<Song>): Int = synchronized(lock) {
+        runCatching { playlists.addSongs(name, songs) }.getOrDefault(0)
+    }
+
+    fun removeFromPlaylist(name: String, song: Song) {
+        synchronized(lock) { runCatching { playlists.removeSong(name, song.id) } }
+    }
+
+    // ---------------- 搜索历史 ----------------
+
+    fun searchHistory(): List<String> = runCatching { searchHistory.list() }.getOrDefault(emptyList())
+
+    fun addSearchHistory(keyword: String) {
+        runCatching { searchHistory.add(keyword) }
+    }
+
+    fun clearSearchHistory() {
+        runCatching { searchHistory.clear() }
+    }
+
+    // ---------------- 音源 / 音质 ----------------
+
+    val sources: List<SourceOption> = listOf(
+        SourceOption(SourceHub.SRC_AUTO, "自动", "auto"),
+        SourceOption(SourceHub.SRC_NETEASE, "网易云", "netease"),
+        SourceOption(SourceHub.SRC_KUGOU, "酷狗", "kugou"),
+        SourceOption(SourceHub.SRC_KUWO, "酷我", "kuwo"),
+        SourceOption(SourceHub.SRC_QQ, "QQ 音乐", "qq"),
+        SourceOption(SourceHub.SRC_SODA, "汽水", "soda"),
+    )
+
+    var sourceIndex: Int
+        get() = skin.srcPref
+        set(value) {
+            skin.srcPref = value
+            Api.setSrcPref(value)
+        }
+
+    var qualityIndex: Int
+        get() = skin.quality
+        set(value) {
+            skin.quality = value
+            Api.setQualityPref(value)
+        }
+
+    val qualityLabels = listOf("超清", "高品", "中品", "低品")
+
+    /** 液态玻璃主题开关：1.x 时期存在 SkinStore 的 glass_bg，这里沿用同一份配置。 */
+    var glassEnabled: Boolean
+        get() = skin.glassBg > 0
+        set(value) {
+            skin.setGlassBg(if (value) 1 else 0)
+        }
+
+
+    fun sourceLabel(index: Int): String =
+        sources.firstOrNull { it.index == index }?.label ?: "自动"
+}
+
+fun Song.uid(): String = "${source}:${if (sid.isNullOrEmpty()) id else sid}"
+
+fun Song.isPlayable(): Boolean = name.isNotBlank()

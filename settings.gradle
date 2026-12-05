@@ -1,0 +1,19 @@
+pluginManagement {
+    repositories {
+        // 当前沙箱内 maven.google.com 不可达，使用 Google 官方 Maven 镜像域名
+        maven { url = uri('https://dl.google.com/dl/android/maven2') }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven { url = uri('https://dl.google.com/dl/android/maven2') }
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'YumiMusic'
+include ':app'

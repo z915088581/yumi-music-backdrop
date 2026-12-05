@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C0B0A">
+<title>YUMI Music · 分享</title>
+<meta name="description" content="YUMI Music 分享卡片：歌曲、歌单与下载。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="YUMI MUSIC">
+<meta property="og:title" content="YUMI MUSIC · 在线分享">
+<meta property="og:description" content="液态玻璃音乐播放器 · 多音源 · 歌单收藏 · 云账号同步">
+<meta property="og:url" content="https://z915088581.github.io/yumi-music-android/share/">
+<meta property="og:image" content="https://z915088581.github.io/yumi-music-android/share/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="YUMI MUSIC 液态玻璃音乐播放器">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="YUMI MUSIC · 在线分享">
+<meta name="twitter:description" content="液态玻璃音乐播放器 · 多音源 · 歌单收藏 · 云账号同步">
+<meta name="twitter:image" content="https://z915088581.github.io/yumi-music-android/share/og.png">
+<style>
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("./fonts/instrument_serif.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("./fonts/instrument_serif_italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("./fonts/manrope.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --ink: #0c0b0a;
+  --ink-soft: #141210;
+  --ink-raised: #1c1916;
+  --cream: #f4eee4;
+  --cream-dim: #afa79b;
+  --cream-faint: #6e675e;
+  --citron: #ddf46a;
+  --citron-deep: #b4ce3f;
+  --ember: #ff7a55;
+  --sage: #8fb9ae;
+  --hairline: rgba(244, 238, 228, .13);
+  --line-soft: rgba(244, 238, 228, .08);
+  --download: https://github.com/z915088581/yumi-music-android/releases/latest;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--ink); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background:
+    radial-gradient(900px 700px at 4% -8%, rgba(221,244,106,.14), transparent 62%),
+    radial-gradient(820px 620px at 102% 8%, rgba(255,122,85,.12), transparent 66%),
+    radial-gradient(900px 780px at 50% 118%, rgba(143,185,174,.10), transparent 68%),
+    var(--ink);
+  color: var(--cream);
+  font-family: "Manrope", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--citron); color: #15180a; }
+
+.ambient {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.blob {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: .44;
+  mix-blend-mode: screen;
+}
+.blob-a {
+  width: 52vw; height: 52vw; left: -18vw; top: 20vh;
+  background: rgba(221,244,106,.22);
+  animation: drift 18s ease-in-out infinite alternate;
+}
+.blob-b {
+  width: 42vw; height: 42vw; right: -12vw; top: 2vh;
+  background: rgba(255,122,85,.18);
+  animation: drift 22s ease-in-out infinite alternate-reverse;
+}
+.blob-c {
+  width: 46vw; height: 46vw; left: 38vw; bottom: -28vw;
+  background: rgba(143,185,174,.16);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from { transform: translate3d(-2%, -2%, 0) scale(1); }
+  to { transform: translate3d(3%, 4%, 0) scale(1.08); }
+}
+
+.shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, calc(100% - 40px));
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 14px 0 28px;
+}
+
+/* 顶部可收起下载条 */
+.download-shell {
+  position: sticky;
+  top: 12px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-height: 58px;
+  margin-bottom: 24px;
+}
+.download-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 13px;
+  padding: 9px 10px 9px 13px;
+  border: 1px solid var(--hairline);
+  border-radius: 19px;
+  background:
+    linear-gradient(135deg, rgba(244,238,228,.12), rgba(244,238,228,.045)),
+    rgba(20,18,16,.66);
+  box-shadow: 0 20px 60px rgba(0,0,0,.40), inset 0 1px 0 rgba(255,255,255,.14);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  transition: opacity .22s ease, transform .22s ease;
+}
+.download-card.is-hidden {
+  display: none;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--citron);
+  color: #15180a;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 23px;
+  line-height: 1;
+  box-shadow: 0 7px 22px rgba(221,244,106,.20);
+}
+.download-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.download-copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.download-copy span {
+  margin-top: 2px;
+  color: var(--cream-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.download-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--citron);
+  color: #15180a;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+  box-shadow: 0 8px 24px rgba(221,244,106,.16);
+}
+.download-action:hover { background: #e9fb8f; transform: translateY(-1px); box-shadow: 0 10px 28px rgba(221,244,106,.24); }
+.download-action:active { transform: translateY(0) scale(.98); }
+.collapse-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(244,238,228,.055);
+  color: var(--cream-dim);
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, transform .2s ease;
+}
+.collapse-btn:hover { background: rgba(244,238,228,.10); color: var(--cream); }
+.collapse-btn svg { width: 14px; height: 14px; transition: transform .2s ease; }
+.download-mini {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-left: auto;
+  padding: 7px 13px 7px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(20,18,16,.66);
+  color: var(--cream);
+  box-shadow: 0 14px 42px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.12);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  animation: pop .22s ease both;
+}
+.download-mini.is-visible { display: inline-flex; }
+.download-mini .mini-dot {
+  display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%;
+  background: var(--citron); color: #15180a; font-family: "Instrument Serif", Georgia, serif; font-size: 16px;
+}
+@keyframes pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* 顶部品牌 */
+.site-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 2px 10px;
+}
+.wordmark {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--cream);
+  line-height: 1;
+}
+.wordmark .word-y {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 37px;
+  color: var(--citron);
+}
+.wordmark .word-name {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 28px;
+  letter-spacing: -.025em;
+}
+.wordmark .word-music {
+  color: var(--cream-faint);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+.share-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 3px;
+  color: var(--cream-faint);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .20em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.share-label::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0 5px rgba(255,122,85,.08); }
+
+.hero {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(270px, .86fr) minmax(0, 1.14fr);
+  align-items: center;
+  gap: clamp(28px, 5vw, 74px);
+  min-height: 460px;
+  padding: 34px 2px 48px;
+}
+.art-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 390px;
+}
+.art-halo {
+  position: absolute;
+  width: min(86%, 390px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 40% 38%, rgba(221,244,106,.22), transparent 56%),
+    radial-gradient(circle at 62% 74%, rgba(255,122,85,.15), transparent 60%);
+  filter: blur(26px);
+  opacity: .85;
+  transform: translateY(5%);
+}
+.disc {
+  position: relative;
+  width: min(100%, 348px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #090807 0 29.5%, transparent 30%),
+    repeating-radial-gradient(circle at 50% 50%, #191613 0 2px, #0d0c0a 2px 5.5px);
+  box-shadow:
+    0 42px 100px rgba(0,0,0,.55),
+    inset 0 0 0 1px rgba(244,238,228,.11),
+    inset 0 0 42px rgba(0,0,0,.40);
+  animation: spin 40s linear infinite;
+  isolation: isolate;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.disc::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: conic-gradient(from 215deg, transparent 0 24%, rgba(244,238,228,.10) 27%, transparent 35% 64%, rgba(244,238,228,.055) 68%, transparent 76%);
+  mix-blend-mode: screen;
+  opacity: .8;
+}
+.disc::after {
+  content: "";
+  position: absolute;
+  inset: 1.2%;
+  border-radius: 50%;
+  border: 1px solid rgba(244,238,228,.08);
+  pointer-events: none;
+}
+.disc-label {
+  position: absolute;
+  inset: 29.5%;
+  overflow: hidden;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 28%, rgba(255,255,255,.28), transparent 40%),
+    linear-gradient(135deg, var(--citron), var(--citron-deep) 55%, #8da92c);
+  box-shadow: inset 0 0 0 1px rgba(12,11,10,.28), 0 0 0 7px rgba(12,11,10,.08);
+}
+.disc-label img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.disc-label .cover-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, rgba(255,255,255,.22), transparent 45%, rgba(12,11,10,.42));
+  pointer-events: none;
+}
+.cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #15180a;
+  text-align: center;
+}
+.cover-fallback .fallback-y {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(42px, 8vw, 70px);
+  line-height: .9;
+}
+.cover-fallback small {
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: .20em;
+}
+.art-caption {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--cream-faint);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .20em;
+  white-space: nowrap;
+}
+.art-caption::before,
+.art-caption::after {
+  content: "";
+  display: inline-block;
+  width: 26px;
+  height: 1px;
+  margin: 0 9px 3px;
+  background: var(--line-soft);
+}
+
+.meta-column { min-width: 0; padding: 6px 0; }
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--citron);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .19em;
+  text-transform: uppercase;
+}
+.eyebrow .live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--ember);
+  box-shadow: 0 0 0 5px rgba(255,122,85,.09);
+}
+h1 {
+  margin: 15px 0 8px;
+  color: var(--cream);
+  font-family: "Instrument Serif", "Songti SC", Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(42px, 6.5vw, 79px);
+  line-height: .96;
+  letter-spacing: -.018em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.subtitle {
+  margin: 0;
+  max-width: 34em;
+  color: var(--cream-dim);
+  font-size: 16px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 21px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  padding: 0 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: rgba(244,238,228,.045);
+  color: var(--cream-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.chip.accent { color: var(--citron); border-color: rgba(221,244,106,.22); background: rgba(221,244,106,.07); }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 28px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: scale(.975); }
+.btn-primary {
+  background: var(--citron);
+  color: #15180a;
+  box-shadow: 0 10px 30px rgba(221,244,106,.15);
+}
+.btn-primary:hover { background: #e9fb8f; transform: translateY(-1px); box-shadow: 0 13px 34px rgba(221,244,106,.24); }
+.btn-ghost {
+  border-color: var(--hairline);
+  background: rgba(244,238,228,.055);
+  color: var(--cream);
+}
+.btn-ghost:hover { background: rgba(244,238,228,.10); border-color: rgba(244,238,228,.22); }
+.btn svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.btn-play svg { width: 17px; height: 17px; }
+.player-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 16px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 15px;
+  background:
+    linear-gradient(145deg, rgba(244,238,228,.075), rgba(244,238,228,.025)),
+    rgba(20,18,16,.55);
+  box-shadow: 0 13px 34px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.player-card[hidden] { display: none; }
+.player-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--citron);
+  color: #15180a;
+  cursor: pointer;
+  box-shadow: 0 7px 18px rgba(221,244,106,.18);
+}
+.player-toggle svg { width: 14px; height: 14px; }
+.player-toggle:active { transform: scale(.94); }
+.player-main { flex: 1; min-width: 0; }
+.player-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 9px;
+}
+.player-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 700;
+}
+.player-time {
+  flex: 0 0 auto;
+  color: var(--cream-faint);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .03em;
+}
+.player-seek {
+  width: 100%;
+  height: 16px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--citron);
+  background: transparent;
+  cursor: pointer;
+}
+.player-next {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: rgba(244,238,228,.06);
+  color: var(--cream-dim);
+  cursor: pointer;
+}
+.player-next[hidden] { display: none; }
+.player-next svg { width: 13px; height: 13px; }
+.player-next:hover { color: var(--cream); background: rgba(244,238,228,.11); }
+.hint {
+  margin: 15px 0 0;
+  color: var(--cream-faint);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.hint strong { color: var(--cream-dim); font-weight: 600; }
+
+.track-panel {
+  margin: 0 0 26px;
+  padding: 18px 22px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 24px;
+  background:
+    linear-gradient(145deg, rgba(244,238,228,.075), rgba(244,238,228,.028)),
+    rgba(20,18,16,.50);
+  box-shadow: 0 22px 64px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.10);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+}
+.track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 1px 0 13px;
+  color: var(--cream-faint);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.track-count { color: var(--cream-dim); letter-spacing: .06em; }
+.track-list { display: grid; }
+.track {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, .50fr) 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 4px;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 7px;
+  transition: background .16s ease;
+}
+.track:hover { background: rgba(244,238,228,.035); }
+.track.is-playing {
+  background: rgba(221,244,106,.055);
+  box-shadow: inset 2px 0 0 var(--citron);
+}
+.track-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 50%;
+  background: rgba(244,238,228,.05);
+  color: var(--cream-dim);
+  cursor: pointer;
+  transition: color .16s ease, background .16s ease, border-color .16s ease;
+}
+.track-play svg { width: 11px; height: 11px; }
+.track-play:hover,
+.track.is-playing .track-play {
+  color: #15180a;
+  background: var(--citron);
+  border-color: var(--citron);
+}
+.track-index {
+  color: var(--citron);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1;
+}
+.track-name {
+  min-width: 0;
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-artist {
+  min-width: 0;
+  color: var(--cream-faint);
+  font-size: 11px;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-more {
+  padding: 14px 4px 10px;
+  color: var(--cream-faint);
+  font-size: 11px;
+  border-top: 1px solid var(--line-soft);
+}
+.track-more a { color: var(--citron); text-decoration: none; font-weight: 700; }
+.track-more a:hover { text-decoration: underline; }
+.track-empty {
+  padding: 17px 4px 14px;
+  color: var(--cream-faint);
+  font-size: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.footer {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 2px 4px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--cream-faint);
+  font-size: 10px;
+  letter-spacing: .03em;
+}
+.footer .footer-brand {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 18px;
+  color: var(--cream);
+  letter-spacing: -.01em;
+}
+.footer .footer-brand span { color: var(--citron); }
+.footer a { color: var(--cream-dim); text-decoration: none; border-bottom: 1px solid var(--line-soft); }
+.footer a:hover { color: var(--cream); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 50;
+  transform: translate(-50%, 14px);
+  padding: 9px 15px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(20,18,16,.88);
+  color: var(--cream);
+  font-size: 11px;
+  font-weight: 650;
+  box-shadow: 0 18px 48px rgba(0,0,0,.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 780px) {
+  .shell { width: calc(100% - 28px); padding-top: 10px; }
+  .download-shell { top: 8px; margin-bottom: 16px; }
+  .download-card { gap: 10px; padding: 8px 8px 8px 10px; border-radius: 16px; }
+  .brand-mark { flex-basis: 31px; width: 31px; height: 31px; border-radius: 10px; font-size: 19px; }
+  .download-copy strong { font-size: 12px; }
+  .download-copy span { font-size: 9px; }
+  .download-action { min-height: 30px; padding: 0 11px; font-size: 10px; border-radius: 9px; }
+  .collapse-btn { flex-basis: 27px; width: 27px; height: 27px; }
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    min-height: 0;
+    padding: 13px 0 32px;
+    text-align: center;
+  }
+  .art-stage { min-height: 0; padding: 6px 0 20px; }
+  .art-halo { width: min(70%, 290px); }
+  .disc { width: min(64vw, 272px); animation-duration: 52s; }
+  .art-caption { position: static; margin-top: 19px; transform: none; }
+  .meta-column { padding: 0; }
+  h1 { margin-top: 12px; font-size: clamp(38px, 10.5vw, 58px); }
+  .subtitle { margin: 0 auto; font-size: 14px; }
+  .chips { justify-content: center; }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-content: stretch;
+    gap: 9px;
+  }
+  .actions .btn-primary { grid-column: 1 / -1; width: 100%; }
+  .actions .btn-ghost { width: 100%; }
+  .hint { text-align: center; }
+  .site-head { padding-bottom: 8px; }
+  .wordmark .word-y { font-size: 30px; }
+  .wordmark .word-name { font-size: 23px; }
+  .share-label { font-size: 8px; letter-spacing: .13em; }
+  .track-panel { padding: 15px 14px 7px; border-radius: 19px; }
+  .track { grid-template-columns: 26px minmax(0, 1fr) minmax(0, .42fr) 26px; gap: 5px; }
+  .track-name { font-size: 12px; }
+  .track-artist { font-size: 10px; }
+  .footer { justify-content: center; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc, .blob, .download-mini { animation: none !important; }
+  * { transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true">
+  <span class="blob blob-a"></span>
+  <span class="blob blob-b"></span>
+  <span class="blob blob-c"></span>
+</div>
+
+<main class="shell">
+  <div class="download-shell">
+    <div class="download-card" id="downloadCard">
+      <span class="brand-mark" aria-hidden="true">Y</span>
+      <span class="download-copy">
+        <strong>YUMI Music</strong>
+        <span>把这首歌带回你的播放器</span>
+      </span>
+      <a class="download-action" href="https://github.com/z915088581/yumi-music-android/releases/latest">下载 App</a>
+      <button class="collapse-btn" id="collapseDownload" type="button" aria-label="收起下载提示" title="收起">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+    <button class="download-mini" id="downloadMini" type="button" aria-label="展开下载提示">
+      <span class="mini-dot" aria-hidden="true">Y</span>
+      <span>YUMI Music · 下载</span>
+    </button>
+  </div>
+
+  <header class="site-head">
+    <div class="wordmark" aria-label="YUMI Music">
+      <span class="word-y">Y</span>
+      <span class="word-name">YUMI</span>
+      <span class="word-music">MUSIC</span>
+    </div>
+    <div class="share-label">AFTERGLOW / SHARE</div>
+  </header>
+
+  <section class="hero">
+    <div class="art-stage">
+      <div class="art-halo" aria-hidden="true"></div>
+      <div class="disc" aria-hidden="true">
+        <div class="disc-label">
+          <div class="cover-fallback" id="coverFallback">
+            <span class="fallback-y" id="fallbackY">Y</span>
+            <small>YUMI MUSIC</small>
+          </div>
+          <img id="coverImage" alt="" hidden>
+          <span class="cover-shade"></span>
+        </div>
+      </div>
+      <div class="art-caption" id="artCaption">SHARED TRACK</div>
+    </div>
+
+    <div class="meta-column">
+      <div class="eyebrow"><span class="live-dot"></span><span id="kindLabel">SHARED TRACK</span></div>
+      <h1 id="title">一首好歌</h1>
+      <p class="subtitle" id="subtitle">来自 YUMI Music 的分享。</p>
+      <div class="chips" id="chips">
+        <span class="chip accent">YUMI MUSIC</span>
+        <span class="chip">AFTERGLOW</span>
+        <span class="chip">SHARE CARD</span>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary btn-play" id="playMain" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.7-6.8c.7-.4.7-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>
+          <span id="playMainLabel">播放这首歌</span>
+        </button>
+        <a class="btn btn-ghost" href="https://github.com/z915088581/yumi-music-android/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+          下载 YUMI Music
+        </a>
+        <button class="btn btn-ghost" id="copyLink" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          复制链接
+        </button>
+        <button class="btn btn-ghost" id="shareAgain" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6l6.8-4.2M8.6 13.4l6.8 4.2"/></svg>
+          再次分享
+        </button>
+      </div>
+      <div class="player-card" id="playerCard" hidden>
+        <button class="player-toggle" id="playerToggle" type="button" aria-label="播放或暂停">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.7-6.8c.7-.4.7-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>
+        </button>
+        <div class="player-main">
+          <div class="player-line">
+            <span class="player-title" id="playerTitle">—</span>
+            <span class="player-time" id="playerTime">0:00</span>
+          </div>
+          <input class="player-seek" id="playerSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+        </div>
+        <button class="player-next" id="playerNext" type="button" aria-label="下一首" hidden>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5.2v13.6c0 .8.9 1.3 1.6.9l9.4-6.8c.7-.4.7-1.4 0-1.8L7.6 4.3c-.7-.4-1.6.1-1.6.9Z"/><rect x="16.5" y="5" width="2.4" height="14" rx="1"/></svg>
+        </button>
+      </div>
+      <audio id="pageAudio" preload="metadata" playsinline></audio>
+      <p class="hint" id="hint">点击播放，在线试听这首歌；在 <strong>YUMI Music</strong> 中收藏完整版本。</p>
+    </div>
+  </section>
+
+  <section class="track-panel" id="trackPanel" hidden>
+    <div class="track-head">
+      <span>TRACKLIST / 歌单曲目</span>
+      <span class="track-count" id="trackCount"></span>
+    </div>
+    <div class="track-list" id="trackList"></div>
+    <div class="track-more" id="trackMore" hidden></div>
+  </section>
+
+  <footer class="footer">
+    <span class="footer-brand">YUMI <span>Music</span></span>
+    <span>分享来自 YUMI Music · 页面支持在线试听</span>
+    <a href="https://github.com/z915088581/yumi-music-android/releases/latest">获取 App</a>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const DOWNLOAD_URL = "https://github.com/z915088581/yumi-music-android/releases/latest";
+  const limit = 60;
+  const q = new URLSearchParams(window.location.search);
+  const clean = (value, max = 180) => {
+    const s = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    return s.length > max ? s.slice(0, max) : s;
+  };
+  const safeUrl = (value) => {
+    try {
+      const u = new URL(String(value || ""));
+      return (u.protocol === "https:" || u.protocol === "http:") ? u.href : "";
+    } catch (_) {
+      return "";
+    }
+  };
+  const el = (id) => document.getElementById(id);
+
+  const decodePacked = (token) => {
+    let b64 = String(token || "").replace(/-/g, "+").replace(/_/g, "/");
+    b64 += "=".repeat((4 - b64.length % 4) % 4);
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  };
+
+  const readShareData = () => {
+    const packed = q.get("d");
+    if (packed) {
+      try {
+        const parts = decodePacked(packed).split("\u001f");
+        const kind = parts[0] === "l" ? "list" : "song";
+        if (kind === "list") {
+          const total = Math.max(0, parseInt(parts[2], 10) || 0);
+          const compactTracks = parts.slice(3, 3 + limit).map((line) => {
+            const fields = String(line).replace(/\u001e+$/, "").split("\u001e");
+            return {
+              name: clean(fields[0], 160),
+              artist: clean(fields[1] || "", 100),
+              source: clean(fields[2] || "", 20).toLowerCase(),
+              id: clean(fields[3] || "", 80),
+              url: safeUrl(fields[4] || ""),
+            };
+          }).filter((t) => t.name);
+          return {
+            type: "list",
+            title: clean(parts[1], 220) || "我的歌单",
+            artist: "",
+            cover: "",
+            declaredCount: total,
+            tracks: compactTracks,
+          };
+        }
+        return {
+          type: "song",
+          title: clean(parts[1], 220) || "一首好歌",
+          artist: clean(parts[2], 120),
+          source: clean(parts[3] || "", 20).toLowerCase(),
+          id: clean(parts[4] || "", 80),
+          url: safeUrl(parts[5] || ""),
+          cover: "",
+          declaredCount: 0,
+          tracks: [],
+        };
+      } catch (_) { /* 回退旧 query 参数 */ }
+    }
+    const legacyType = q.get("t") === "list" ? "list" : "song";
+    const legacyTitle = clean(q.get("n"), 220) || (legacyType === "list" ? "我的歌单" : "一首好歌");
+    const legacyTracks = String(q.get("s") || "").split("\n").filter(Boolean).slice(0, limit)
+      .map((line) => {
+        const fields = line.split("\t");
+        return {
+          name: clean(fields[0], 160),
+          artist: clean(fields[1] || "", 100),
+          source: clean(q.get("src"), 20).toLowerCase(),
+          id: clean(q.get("id"), 80),
+          url: safeUrl(q.get("u")),
+        };
+      }).filter((t) => t.name);
+    return {
+      type: legacyType,
+      title: legacyTitle,
+      artist: clean(q.get("a"), 120),
+      source: clean(q.get("src"), 20).toLowerCase(),
+      id: clean(q.get("id"), 80),
+      url: safeUrl(q.get("u")),
+      cover: safeUrl(q.get("p")),
+      declaredCount: Math.max(0, parseInt(q.get("c"), 10) || 0),
+      tracks: legacyTracks,
+    };
+  };
+
+  const data = readShareData();
+  const { type, title, artist, cover, source, id, url, declaredCount, tracks } = data;
+
+  const audio = el("pageAudio");
+  const queue = type === "list" ? tracks : [{ name: title, artist, source, id, url }];
+  let current = -1;
+  let outerFallbackTried = false;
+
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.7-6.8c.7-.4.7-1.4 0-1.8L9.6 4.3c-.7-.4-1.6.1-1.6.9Z"/></svg>';
+  const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>';
+
+  const streamFor = (track) => {
+    if (!track) return "";
+    if (track.url) return safeUrl(track.url);
+    if (track.source === "netease" && track.id) {
+      return "https://music.163.com/song/media/outer/url?id=" + encodeURIComponent(track.id) + ".mp3";
+    }
+    return "";
+  };
+
+  const fmtTime = (seconds) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const total = Math.floor(seconds);
+    const m = Math.floor(total / 60);
+    const sec = total % 60;
+    return m + ":" + String(sec).padStart(2, "0");
+  };
+
+  const syncPlayState = () => {
+    const playing = current >= 0 && !audio.paused && !audio.ended;
+    el("playerToggle").innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
+    const mainIcon = el("playMain").querySelector("svg");
+    if (mainIcon) mainIcon.outerHTML = playing ? PAUSE_ICON : PLAY_ICON;
+    const idleLabel = type === "list"
+      ? (queue.length > 0 ? "播放全部" : "在 App 播放")
+      : (streamFor(queue[0]) ? "播放这首歌" : "在 App 播放");
+    el("playMainLabel").textContent = playing ? "暂停播放" : idleLabel;
+    document.querySelectorAll(".track").forEach((row, index) => {
+      row.classList.toggle("is-playing", index === current);
+    });
+    document.querySelectorAll(".track-play").forEach((button, index) => {
+      button.innerHTML = index === current && playing ? PAUSE_ICON : PLAY_ICON;
+    });
+    el("playerNext").hidden = type !== "list" || queue.length < 2;
+  };
+
+  const showPlayer = () => {
+    el("playerCard").hidden = false;
+    syncPlayState();
+  };
+
+  const playTrack = (index) => {
+    const track = queue[index];
+    if (!track || !track.name) return;
+    const src = streamFor(track);
+    if (!src) {
+      showToast("该音源暂不支持网页播放，请下载 App 收听");
+      return;
+    }
+    if (current !== index) {
+      current = index;
+      outerFallbackTried = false;
+      audio.src = src;
+      el("playerTitle").textContent = track.name;
+      el("playerTime").textContent = "0:00";
+      el("playerSeek").value = "0";
+    }
+    showPlayer();
+    audio.play().catch(() => {
+      if (outerFallbackTried) return;
+      showToast("浏览器拦截了播放，请再点一次");
+      syncPlayState();
+    });
+  };
+
+  audio.addEventListener("play", syncPlayState);
+  audio.addEventListener("pause", syncPlayState);
+  audio.addEventListener("timeupdate", () => {
+    const duration = audio.duration;
+    el("playerTime").textContent = fmtTime(audio.currentTime)
+      + (Number.isFinite(duration) && duration > 0 ? " / " + fmtTime(duration) : "");
+    if (Number.isFinite(duration) && duration > 0) {
+      el("playerSeek").value = String(Math.round(audio.currentTime / duration * 1000));
+    }
+  });
+  audio.addEventListener("ended", () => {
+    if (type === "list" && current >= 0 && current < queue.length - 1) playTrack(current + 1);
+    else syncPlayState();
+  });
+  audio.addEventListener("error", () => {
+    const track = queue[current];
+    if (track && !outerFallbackTried && track.source === "netease" && track.id) {
+      const outer = "https://music.163.com/song/media/outer/url?id="
+        + encodeURIComponent(track.id) + ".mp3";
+      if (audio.src !== outer) {
+        outerFallbackTried = true;
+        audio.src = outer;
+        audio.play().catch(() => {});
+        return;
+      }
+    }
+    showToast("暂时无法在线播放，请在 YUMI App 内收听");
+    syncPlayState();
+  });
+  el("playerSeek").addEventListener("input", () => {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    audio.currentTime = audio.duration * Number(el("playerSeek").value) / 1000;
+  });
+  el("playerToggle").addEventListener("click", () => {
+    if (current < 0) playTrack(0);
+    else if (audio.paused) audio.play().catch(() => showToast("浏览器拦截了播放，请再点一次"));
+    else audio.pause();
+  });
+  el("playerNext").addEventListener("click", () => {
+    if (type === "list" && current >= 0 && current < queue.length - 1) playTrack(current + 1);
+  });
+  el("playMain").addEventListener("click", () => {
+    if (current >= 0 && !audio.paused) {
+      audio.pause();
+      return;
+    }
+    if (queue.length === 0) showToast("这个分享里没有可播放的曲目");
+    else playTrack(0);
+  });
+
+  document.title = title + " · YUMI Music 分享";
+  el("title").textContent = title;
+
+  const downloadLinks = document.querySelectorAll('a[href="' + DOWNLOAD_URL + '"]');
+  downloadLinks.forEach((a) => { a.href = DOWNLOAD_URL; });
+
+  if (type === "list") {
+    document.body.classList.add("is-list");
+    el("kindLabel").textContent = "SHARED PLAYLIST";
+    el("artCaption").textContent = "SHARED PLAYLIST";
+    el("fallbackY").textContent = "♫";
+    const total = declaredCount || tracks.length;
+    el("subtitle").textContent = total > 0
+      ? total + " 首歌曲 · 来自 YUMI 歌单"
+      : "来自 YUMI Music 的歌单";
+    el("chips").innerHTML = "";
+    const makeChip = (text, accent) => {
+      const chip = document.createElement("span");
+      chip.className = "chip" + (accent ? " accent" : "");
+      chip.textContent = text;
+      el("chips").appendChild(chip);
+    };
+    makeChip("PLAYLIST", true);
+    makeChip(total > 0 ? total + " TRACKS" : "YUMI MUSIC");
+    makeChip("AFTERGLOW");
+    el("playMainLabel").textContent = tracks.length > 0 ? "播放全部" : "在 App 播放";
+    el("hint").innerHTML = "点击曲目即可在线试听；完整歌单请在 <strong>YUMI Music</strong> 中查看。";
+    el("trackPanel").hidden = false;
+    el("trackCount").textContent = total > 0 ? total + " 首" : "";
+    if (tracks.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "track-empty";
+      empty.textContent = "完整歌单内容请在 YUMI Music 中查看。";
+      el("trackList").appendChild(empty);
+    } else {
+      tracks.forEach((track, index) => {
+        const row = document.createElement("div");
+        row.className = "track";
+        const num = document.createElement("span");
+        num.className = "track-index";
+        num.textContent = String(index + 1).padStart(2, "0");
+        const name = document.createElement("span");
+        name.className = "track-name";
+        name.textContent = track.name;
+        const by = document.createElement("span");
+        by.className = "track-artist";
+        by.textContent = track.artist || "—";
+        const play = document.createElement("button");
+        play.className = "track-play";
+        play.type = "button";
+        play.dataset.index = String(index);
+        play.setAttribute("aria-label", "播放 " + track.name);
+        play.innerHTML = PLAY_ICON;
+        play.addEventListener("click", (event) => {
+          event.stopPropagation();
+          playTrack(index);
+        });
+        row.append(num, name, by, play);
+        el("trackList").appendChild(row);
+      });
+    }
+    if (total > tracks.length) {
+      const more = el("trackMore");
+      more.hidden = false;
+      more.textContent = "还有 " + (total - tracks.length) + " 首未在页面展开，";
+      const link = document.createElement("a");
+      link.href = DOWNLOAD_URL;
+      link.textContent = "下载 App 查看完整歌单";
+      more.appendChild(link);
+    }
+  } else {
+    el("kindLabel").textContent = "SHARED TRACK";
+    el("artCaption").textContent = "SHARED TRACK";
+    const fallbackY = el("fallbackY");
+    fallbackY.textContent = title.trim().charAt(0) || "Y";
+    el("subtitle").textContent = artist ? artist : "来自 YUMI Music 的歌曲";
+    el("chips").innerHTML = "";
+    const makeChip = (text, accent) => {
+      const chip = document.createElement("span");
+      chip.className = "chip" + (accent ? " accent" : "");
+      chip.textContent = text;
+      el("chips").appendChild(chip);
+    };
+    makeChip("TRACK", true);
+    if (artist) makeChip(artist);
+    makeChip("YUMI MUSIC");
+    el("playMainLabel").textContent = streamFor(queue[0]) ? "播放这首歌" : "在 App 播放";
+    el("hint").innerHTML = "点击播放，在线试听这首歌；在 <strong>YUMI Music</strong> 中收藏完整版本。";
+    if (cover) {
+      const img = el("coverImage");
+      img.src = cover;
+      img.hidden = false;
+      el("coverFallback").hidden = true;
+      img.addEventListener("error", () => {
+        img.hidden = true;
+        el("coverFallback").hidden = false;
+      }, { once: true });
+    }
+  }
+
+  // 顶部下载条收起 / 展开
+  const downloadCard = el("downloadCard");
+  const downloadMini = el("downloadMini");
+  el("collapseDownload").addEventListener("click", () => {
+    downloadCard.classList.add("is-hidden");
+    downloadMini.classList.add("is-visible");
+  });
+  downloadMini.addEventListener("click", () => {
+    downloadMini.classList.remove("is-visible");
+    downloadCard.classList.remove("is-hidden");
+  });
+
+  // 复制链接
+  const showToast = (text) => {
+    const toast = el("toast");
+    toast.textContent = text;
+    toast.classList.add("is-visible");
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove("is-visible"), 1800);
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast("链接已复制");
+    } catch (_) {
+      const input = document.createElement("input");
+      input.value = window.location.href;
+      input.style.position = "fixed";
+      input.style.opacity = "0";
+      document.body.appendChild(input);
+      input.select();
+      try { document.execCommand("copy"); showToast("链接已复制"); }
+      catch (_) { showToast("复制失败，请手动复制地址栏"); }
+      input.remove();
+    }
+  };
+  el("copyLink").addEventListener("click", copy);
+
+  // 再次分享（不支持时退回复制）
+  el("shareAgain").addEventListener("click", async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: title + " · YUMI Music", url: window.location.href });
+        return;
+      } catch (_) { /* 用户取消或系统不支持，静默退回复制 */ }
+    }
+    copy();
+  });
+})();
+</script>
+</body>
+</html>

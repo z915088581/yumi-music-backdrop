@@ -1,0 +1,468 @@
+package yumi.music.app.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import yumi.music.app.design.LocalGlassEnabled
+import yumi.music.app.design.grainOverlay
+import yumi.music.app.design.liquidClickable
+import yumi.music.app.design.liquidGlass
+import yumi.music.app.design.liquidLongClickable
+import yumi.music.app.design.yumiColors
+import yumi.music.model.Song
+import kotlin.math.abs
+
+/** 根据任意字符串生成稳定的双色封面占位，避免灰块。 */
+fun artworkBrush(seed: String): Brush {
+    val palette = listOf(
+        Color(0xFF3A2A1C), Color(0xFF23301F), Color(0xFF1D2A33),
+        Color(0xFF33202A), Color(0xFF2D2B18), Color(0xFF202833),
+    )
+    val second = listOf(
+        Color(0xFF7A5230), Color(0xFF4C6A3D), Color(0xFF3B5C70),
+        Color(0xFF6E3A4E), Color(0xFF6E642A), Color(0xFF3D526E),
+    )
+    val i = abs(seed.hashCode()) % palette.size
+    return Brush.linearGradient(listOf(palette[i], second[i]))
+}
+
+@Composable
+fun CoverArt(
+    url: String?,
+    seed: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(16.dp),
+    showNote: Boolean = true,
+) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(artworkBrush(seed))
+            .grainOverlay(0.07f),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (showNote && url.isNullOrBlank()) {
+            Icon(
+                imageVector = Icons.Rounded.MusicNote,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxSize(0.36f),
+            )
+        }
+        if (!url.isNullOrBlank()) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // 底部压暗，让叠在封面上的文字可读
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(
+                            0.55f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.55f),
+                        ),
+                    )
+                },
+        )
+    }
+}
+
+@Composable
+fun PlayingBars(
+    playing: Boolean,
+    color: Color = yumiColors.accent,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "bars")
+    val a by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
+        label = "a",
+    )
+    val b by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.3f,
+        animationSpec = infiniteRepeatable(tween(360), RepeatMode.Reverse),
+        label = "b",
+    )
+    val c by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(480), RepeatMode.Reverse),
+        label = "c",
+    )
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        val heights = listOf(if (playing) a else 0.35f, if (playing) b else 0.6f, if (playing) c else 0.25f)
+        heights.forEach { h ->
+            Box(
+                Modifier
+                    .width(2.5.dp)
+                    .height((14 * h).dp)
+                    .clip(CircleShape)
+                    .background(color),
+            )
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(
+    kicker: String,
+    title: String,
+    modifier: Modifier = Modifier,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val c = yumiColors
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = kicker.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = c.accent,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = c.text,
+            )
+        }
+        if (action != null && onAction != null) {
+            Text(
+                text = action,
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textDim,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .liquidClickable(
+                        onClick = onAction,
+                        pressedScale = 0.92f,
+                        glow = 0.07f,
+                        radius = 50.dp,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun YumiPill(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = yumiColors
+    val bg by animateColorAsState(
+        if (selected) c.accent else Color.Transparent,
+        label = "pillBg",
+    )
+    val fg by animateColorAsState(
+        if (selected) c.accentInk else c.textDim,
+        label = "pillFg",
+    )
+    val glass = LocalGlassEnabled.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .then(
+                if (glass && !selected) {
+                    Modifier.liquidGlass(c.isDark, 50.dp, 0.9f)
+                } else {
+                    Modifier.background(bg)
+                },
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) Color.Transparent else c.hairline,
+                shape = RoundedCornerShape(50),
+            )
+            .liquidClickable(
+                onClick = onClick,
+                pressedScale = 0.94f,
+                glow = 0.10f,
+                radius = 50.dp,
+            )
+            .padding(horizontal = 15.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun RoundIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    tint: Color = Color.Unspecified,
+    background: Color = Color.Transparent,
+    onClick: () -> Unit,
+) {
+    val c = yumiColors
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background)
+            .liquidClickable(
+                onClick = onClick,
+                pressedScale = 0.93f,
+                glow = 0.12f,
+                radius = size / 2,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (tint == Color.Unspecified) c.text else tint,
+            modifier = Modifier.size(size * 0.52f),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SongRow(
+    song: Song,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    isFavorite: Boolean,
+    modifier: Modifier = Modifier,
+    index: Int? = null,
+    onTap: () -> Unit,
+    onFavorite: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+) {
+    val c = yumiColors
+    val titleColor by animateColorAsState(
+        if (isCurrent) c.accent else c.text,
+        label = "songTitle",
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .liquidLongClickable(
+                onClick = onTap,
+                onLongClick = onLongPress ?: {},
+                pressedScale = 0.985f,
+                glow = 0.05f,
+                radius = 16.dp,
+            )
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.width(24.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (isCurrent) {
+                PlayingBars(playing = isPlaying)
+            } else if (index != null) {
+                Text(
+                    text = (index + 1).toString().padStart(2, '0'),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.textFaint,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        CoverArt(
+            url = song.picUrl,
+            seed = song.name + song.artist,
+            modifier = Modifier.size(44.dp),
+            shape = RoundedCornerShape(11.dp),
+            showNote = true,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = song.name.ifBlank { "未知曲目" },
+                style = MaterialTheme.typography.titleSmall,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(iterations = 1),
+            )
+            Spacer(Modifier.height(3.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = song.artist.ifBlank { "未知歌手" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textDim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (song.sourceName().isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = song.sourceName(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.textFaint,
+                        fontSize = 8.5.sp,
+                    )
+                }
+            }
+        }
+        Text(
+            text = song.durationText(),
+            style = MaterialTheme.typography.labelMedium,
+            color = c.textFaint,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        if (onFavorite != null) {
+            RoundIconButton(
+                icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                contentDescription = if (isFavorite) "取消收藏" else "收藏",
+                size = 34.dp,
+                tint = if (isFavorite) c.ember else c.textFaint,
+                onClick = onFavorite,
+            )
+        }
+    }
+}
+
+@Composable
+fun EmptyState(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val c = yumiColors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "◌",
+            style = MaterialTheme.typography.displaySmall,
+            color = c.accent,
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = c.text,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.textDim,
+        )
+        if (action != null && onAction != null) {
+            Spacer(Modifier.height(18.dp))
+            YumiPill(text = action, selected = true, onClick = onAction)
+        }
+    }
+}
+
+@Composable
+fun Label(text: String, color: Color = yumiColors.textFaint, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        modifier = modifier,
+    )
+}
+
+fun formatTime(ms: Int): String {
+    if (ms <= 0) return "0:00"
+    val total = ms / 1000
+    val m = total / 60
+    val s = total % 60
+    return "$m:${s.toString().padStart(2, '0')}"
+}
+
+/** 叠在封面上的细线框，强调「唱片内页」的印刷感。 */
+fun Modifier.insetHairline(color: Color, inset: Dp = 8.dp): Modifier = this.drawWithContent {
+    drawContent()
+    val stroke = 1.dp.toPx()
+    drawRect(
+        color = color,
+        topLeft = Offset(inset.toPx(), inset.toPx()),
+        size = androidx.compose.ui.geometry.Size(
+            size.width - inset.toPx() * 2,
+            size.height - inset.toPx() * 2,
+        ),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+    )
+}

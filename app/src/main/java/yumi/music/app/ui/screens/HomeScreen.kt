@@ -1,0 +1,533 @@
+package yumi.music.app.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowOutward
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import yumi.music.app.HomeUiState
+import yumi.music.app.Tab
+import yumi.music.app.design.liquidClickable
+import yumi.music.app.design.yumiColors
+import yumi.music.app.design.yumiPanel
+import yumi.music.app.playback.PlaybackUiState
+import yumi.music.app.ui.components.CoverArt
+import yumi.music.app.ui.components.EmptyState
+import yumi.music.app.ui.components.Label
+import yumi.music.app.ui.components.PlayingBars
+import yumi.music.app.ui.components.SectionHeader
+import yumi.music.app.ui.components.SongRow
+import yumi.music.model.CatalogItem
+import yumi.music.model.Song
+import java.util.Calendar
+
+@Composable
+fun HomeScreen(
+    home: HomeUiState,
+    player: PlaybackUiState,
+    favorites: List<Song>,
+    wide: Boolean,
+    bottomPadding: androidx.compose.ui.unit.Dp,
+    onSelectTab: (Tab) -> Unit,
+    onOpenPlayer: () -> Unit,
+    onPlaySongs: (List<Song>, Int) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onOpenPlaylist: (CatalogItem) -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val c = yumiColors
+    val topSongs = home.feed.songs
+    val heroSong = player.song ?: home.recent.firstOrNull() ?: topSongs.firstOrNull()
+    val heroLabel = when {
+        player.song != null -> "正在播放"
+        home.recent.isNotEmpty() -> "继续聆听"
+        else -> "今日主推"
+    }
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = if (wide) 36.dp else 18.dp,
+            end = if (wide) 36.dp else 18.dp,
+            top = if (wide) 26.dp else 12.dp,
+            bottom = bottomPadding,
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 20.dp),
+    ) {
+        item {
+            AnimatedVisibility(
+                visible = entered,
+                enter = fadeIn(tween(600)) + slideInVertically(tween(600)) { it / 6 },
+            ) {
+                Column {
+                    Column {
+                        Text(
+                            text = "首页",
+                            style = if (wide) MaterialTheme.typography.displayMedium
+                            else MaterialTheme.typography.displaySmall,
+                            color = c.text,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "今天，也有好音乐",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textDim,
+                        )
+                    }
+                    Spacer(Modifier.height(if (wide) 16.dp else 12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (c.isDark) Color(0x1FFFFFFF) else Color(0xFFF0EEF8))
+                            .liquidClickable(
+                                onClick = { onSelectTab(Tab.Search) },
+                                pressedScale = 0.985f,
+                                glow = 0.05f,
+                                radius = 16.dp,
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = c.textDim,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "搜索歌曲 / 专辑 / 作者 / 歌单",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = c.textFaint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (wide && heroSong != null) {
+                        Spacer(Modifier.height(14.dp))
+                        HeroCard(
+                            song = heroSong,
+                            label = heroLabel,
+                            playing = player.playing && player.song?.id == heroSong.id,
+                            onOpen = onOpenPlayer,
+                            onPlay = {
+                                if (player.song?.id == heroSong.id) onOpenPlayer()
+                                else {
+                                    val list = home.recent.ifEmpty { topSongs }
+                                    val i = list.indexOfFirst { it.id == heroSong.id }
+                                    onPlaySongs(list, if (i >= 0) i else 0)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (!wide && heroSong != null) {
+                        Spacer(Modifier.height(16.dp))
+                        HeroCard(
+                            song = heroSong,
+                            label = heroLabel,
+                            playing = player.playing && player.song?.id == heroSong.id,
+                            onOpen = onOpenPlayer,
+                            onPlay = {
+                                if (player.song?.id == heroSong.id) onOpenPlayer()
+                                else {
+                                    val list = home.recent.ifEmpty { topSongs }
+                                    val i = list.indexOfFirst { it.id == heroSong.id }
+                                    onPlaySongs(list, if (i >= 0) i else 0)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (home.loading) {
+            item { HomeSkeleton(wide) }
+        } else if (topSongs.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    kicker = "Chart",
+                    title = "此刻热播",
+                    action = "全部播放",
+                    onAction = { onPlaySongs(topSongs, 0) },
+                )
+            }
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(topSongs.take(12), key = { "${it.source}-${it.sid}-${it.id}" }) { song ->
+                        val playing = player.song?.id == song.id && player.playing
+                        SongCard(
+                            song = song,
+                            playing = playing,
+                            width = if (wide) 168.dp else 130.dp,
+                            onClick = {
+                                val i = topSongs.indexOf(song)
+                                onPlaySongs(topSongs, if (i >= 0) i else 0)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (home.feed.playlists.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    kicker = "Playlists",
+                    title = "编辑的手选",
+                    action = "刷新",
+                    onAction = onRefresh,
+                )
+            }
+            val columns = if (wide) 4 else 2
+            items(home.feed.playlists.chunked(columns)) { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    rowItems.forEach { item ->
+                        PlaylistCard(
+                            item = item,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpenPlaylist(item) },
+                        )
+                    }
+                    repeat(columns - rowItems.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        if (home.recent.isNotEmpty()) {
+            item {
+                SectionHeader(kicker = "History", title = "最近听过")
+            }
+            items(home.recent.take(6), key = { "recent-${it.source}-${it.sid}-${it.id}" }) { song ->
+                SongRow(
+                    song = song,
+                    isCurrent = player.song?.id == song.id,
+                    isPlaying = player.playing && player.song?.id == song.id,
+                    isFavorite = favorites.any { it.id == song.id },
+                    onTap = {
+                        val list = home.recent
+                        val i = list.indexOf(song)
+                        onPlaySongs(list, if (i >= 0) i else 0)
+                    },
+                    onFavorite = { onToggleFavorite(song) },
+                )
+            }
+        }
+
+        if (home.error != null && topSongs.isEmpty() && home.feed.playlists.isEmpty()) {
+            item {
+                EmptyState(
+                    title = "暂时没有连上电波",
+                    subtitle = home.error,
+                    action = "重试",
+                    onAction = onRefresh,
+                )
+            }
+        }
+
+        item {
+            Column(Modifier.padding(top = 8.dp)) {
+                Text(
+                    text = "YUMI 2.0 · Afterglow",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.textFaint,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "五家官方音源 · 原车机播放内核",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textFaint,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(
+    song: Song,
+    label: String,
+    playing: Boolean,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = yumiColors
+    Box(
+        modifier = modifier
+            .height(168.dp)
+            .yumiPanel(24.dp)
+            .liquidClickable(
+                onClick = onOpen,
+                pressedScale = 0.98f,
+                glow = 0.09f,
+                radius = 24.dp,
+            ),
+    ) {
+        CoverArt(
+            url = song.picUrl,
+            seed = song.name + song.artist,
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(24.dp),
+            showNote = true,
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.05f),
+                        0.55f to Color.Black.copy(alpha = 0.15f),
+                        1f to Color.Black.copy(alpha = 0.82f),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(15.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (playing) {
+                    PlayingBars(playing = true, color = c.accent)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.accent,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = song.name.ifBlank { "未知曲目" },
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${song.artist.ifBlank { "未知歌手" }} · ${song.sourceName()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.72f),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(14.dp)
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(c.accent)
+                .liquidClickable(
+                    onClick = onPlay,
+                    pressedScale = 0.90f,
+                    glow = 0.16f,
+                    radius = 21.dp,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = "播放",
+                tint = c.accentInk,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SongCard(
+    song: Song,
+    playing: Boolean,
+    width: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit,
+) {
+    val c = yumiColors
+    Column(
+        modifier = Modifier
+            .width(width)
+            .clip(RoundedCornerShape(18.dp))
+            .liquidClickable(
+                onClick = onClick,
+                pressedScale = 0.97f,
+                glow = 0.06f,
+                radius = 18.dp,
+            ),
+    ) {
+        Box {
+            CoverArt(
+                url = song.picUrl,
+                seed = song.name + song.artist,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(width),
+                shape = RoundedCornerShape(18.dp),
+            )
+            if (playing) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .clip(CircleShape)
+                        .background(c.accent)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                    PlayingBars(playing = true, color = c.accentInk)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = song.name,
+            style = MaterialTheme.typography.titleSmall,
+            color = c.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(1.dp))
+        Text(
+            text = song.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = c.textDim,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PlaylistCard(
+    item: CatalogItem,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = yumiColors
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .liquidClickable(
+                onClick = onClick,
+                pressedScale = 0.97f,
+                glow = 0.06f,
+                radius = 20.dp,
+            ),
+    ) {
+        CoverArt(
+            url = item.picUrl,
+            seed = item.name ?: "playlist",
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            shape = RoundedCornerShape(20.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = item.name ?: "歌单",
+                style = MaterialTheme.typography.titleSmall,
+                color = c.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                Icons.Rounded.ArrowOutward,
+                contentDescription = null,
+                tint = c.textFaint,
+                modifier = Modifier.size(15.dp),
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = item.desc ?: "",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.textFaint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HomeSkeleton(wide: Boolean) {
+    val c = yumiColors
+    Column(Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            repeat(if (wide) 4 else 2) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(150.dp)
+                        .yumiPanel(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        repeat(3) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
+                    .height(56.dp)
+                    .yumiPanel(16.dp, solid = c.surface),
+            )
+        }
+    }
+}
+
