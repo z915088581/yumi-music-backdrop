@@ -1,4 +1,4 @@
-> **YUMI Backdrop 独立分支**：本仓库是 YUMI MUSIC 的独立衍生版本，包名 `yumi.music.backdrop`，应用名 `YUMI Backdrop`，版本线 `2.11.x`。界面基于最新 PR #3（Backdrop 1.0 + BakaMusic 风格），更新通道只指向本仓库，不再更新原 `yumi-music-android`。
+> **YUMI Backdrop 独立分支**：本仓库是 YUMI MUSIC 的独立衍生版本，包名 `yumi.music.backdrop`，应用名 `YUMI Backdrop`，版本线 `0.0.x`。界面基于最新 PR #3（Backdrop 1.0 + BakaMusic 风格），更新通道只指向本仓库，不再更新原 `yumi-music-android`。
 >
 > 独立安装：可与原版 YUMI MUSIC 共存；在线更新只读取本仓库的 GitHub Releases。
 
