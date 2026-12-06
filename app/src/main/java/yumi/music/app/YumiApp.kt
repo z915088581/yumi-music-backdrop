@@ -67,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -582,6 +583,7 @@ private fun BottomBar(
     }
 
     val selectedTabIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
+    val currentSelected by rememberUpdatedState(selected)
     val pillAnim = remember { Animatable(0f) }
     var pillReady by remember { mutableStateOf(false) }
     var tapPillVisible by remember { mutableStateOf(false) }
@@ -641,7 +643,7 @@ private fun BottomBar(
                     dragging = true
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val startTab = tabItems.getOrNull(start)?.tab
-                    if (startTab != null && startTab != selected) onSelect(startTab)
+                    if (startTab != null && startTab != currentSelected) onSelect(startTab)
                 },
                 onDrag = { change, _ ->
                     change.consume()
@@ -650,7 +652,7 @@ private fun BottomBar(
                     if (next != previewIndex) {
                         previewIndex = next
                         tabItems.getOrNull(next)?.tab?.let { target ->
-                            if (target != selected) onSelect(target)
+                            if (target != currentSelected) onSelect(target)
                         }
                     }
                 },
@@ -666,7 +668,7 @@ private fun BottomBar(
                     scope.launch {
                         pillAnim.snapTo(dragX)
                         dragging = false
-                        previewIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
+                        previewIndex = tabItems.indexOfFirst { it.tab == currentSelected }.coerceAtLeast(0)
                         dragX = centerFor(previewIndex)
                     }
                 },
