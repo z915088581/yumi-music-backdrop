@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -842,6 +843,11 @@ private fun TabEntry(
         animationSpec = tween(220),
         label = "tabTint",
     ).value
+    val iconSize by animateDpAsState(
+        targetValue = if (active) 23.dp else 19.dp,
+        animationSpec = tween(220),
+        label = "tabIconSize",
+    )
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -857,7 +863,7 @@ private fun TabEntry(
             item.icon,
             contentDescription = item.label,
             tint = tint,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(iconSize),
         )
         Spacer(Modifier.height(3.dp))
         Text(
