@@ -3,7 +3,10 @@ package yumi.music.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,7 +19,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +75,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,6 +112,7 @@ import yumi.music.app.ui.screens.SearchScreen
 import yumi.music.app.ui.screens.StudioScreen
 import yumi.music.ShareUtil
 import yumi.music.model.Song
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private data class TabItem(val tab: Tab, val label: String, val icon: ImageVector)
@@ -516,6 +526,14 @@ private fun BottomBar(
     onTogglePlay: () -> Unit,
 ) {
     val c = yumiColors
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    var barWidth by remember { mutableStateOf(0) }
+    var dragging by remember { mutableStateOf(false) }
+    var previewIndex by remember {
+        mutableStateOf(tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0))
+    }
+
     val centerIcon = when {
         player.song == null -> Icons.Rounded.Search
         player.playing -> Icons.Rounded.Pause
@@ -530,6 +548,74 @@ private fun BottomBar(
         if (player.song == null) onSelect(Tab.Search) else onTogglePlay()
     }
 
+    LaunchedEffect(selected) {
+        if (!dragging) {
+            previewIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
+        }
+    }
+
+    // 四个 tab 等宽，中间固定 58dp；拖动时按手指 x 找最近的一栏。
+    val centerWidthPx = with(density) { 58.dp.toPx() }
+    val tabWidthPx = ((barWidth - centerWidthPx) / 4f).coerceAtLeast(1f)
+    fun centerFor(index: Int): Float = when (index) {
+        1 -> tabWidthPx * 1.5f
+        2 -> centerWidthPx + tabWidthPx * 2.5f
+        3 -> centerWidthPx + tabWidthPx * 3.5f
+        else -> tabWidthPx * 0.5f
+    }
+    fun nearestIndex(x: Float): Int {
+        var best = 0
+        var distance = Float.MAX_VALUE
+        for (i in 0..3) {
+            val d = abs(centerFor(i) - x)
+            if (d < distance) {
+                distance = d
+                best = i
+            }
+        }
+        return best
+    }
+
+    val pillWidthPx = with(density) { 64.dp.toPx() }
+    val pillTopPx = with(density) { 12.dp.toPx() }
+    val animatedCenter by animateFloatAsState(
+        targetValue = centerFor(previewIndex),
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 620f),
+        label = "navSelection",
+    )
+
+    val gestureModifier = Modifier
+        .onSizeChanged { barWidth = it.width }
+        .pointerInput(barWidth) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = { offset ->
+                    val start = nearestIndex(offset.x)
+                    previewIndex = start
+                    dragging = true
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val startTab = tabItems.getOrNull(start)?.tab
+                    if (startTab != null && startTab != selected) onSelect(startTab)
+                },
+                onDrag = { change, _ ->
+                    change.consume()
+                    val next = nearestIndex(change.position.x)
+                    if (next != previewIndex) {
+                        previewIndex = next
+                        tabItems.getOrNull(next)?.tab?.let { target ->
+                            if (target != selected) onSelect(target)
+                        }
+                    }
+                },
+                onDragEnd = {
+                    dragging = false
+                },
+                onDragCancel = {
+                    dragging = false
+                    previewIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
+                },
+            )
+        }
+
     if (LocalGlassEnabled.current) {
         // 玻璃模式：底栏是一颗浮起来的胶囊，四个入口围绕中间播放键。
         Box(
@@ -538,41 +624,25 @@ private fun BottomBar(
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            Row(
+            Box(
                 Modifier
                     .fillMaxWidth()
                     .height(66.dp)
                     .liquidGlass(c.isDark, 32.dp, 1f, Color.Transparent, lift = true),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TabEntry(
-                    item = tabItems[0],
-                    active = selected == tabItems[0].tab,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelect(tabItems[0].tab) },
+                NavSelectionPill(
+                    visible = dragging,
+                    centerX = animatedCenter,
+                    widthPx = pillWidthPx,
+                    topPx = pillTopPx,
                 )
-                TabEntry(
-                    item = tabItems[1],
-                    active = selected == tabItems[1].tab,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelect(tabItems[1].tab) },
-                )
-                CenterNavButton(
-                    icon = centerIcon,
-                    description = centerDescription,
-                    onClick = centerAction,
-                )
-                TabEntry(
-                    item = tabItems[2],
-                    active = selected == tabItems[2].tab,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelect(tabItems[2].tab) },
-                )
-                TabEntry(
-                    item = tabItems[3],
-                    active = selected == tabItems[3].tab,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelect(tabItems[3].tab) },
+                BottomNavRow(
+                    selected = selected,
+                    centerAction = centerAction,
+                    centerIcon = centerIcon,
+                    centerDescription = centerDescription,
+                    onSelect = onSelect,
+                    modifier = Modifier.fillMaxSize().then(gestureModifier),
                 )
             }
         }
@@ -586,42 +656,92 @@ private fun BottomBar(
             .navigationBarsPadding(),
     ) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(66.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TabEntry(
-                item = tabItems[0],
-                active = selected == tabItems[0].tab,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(tabItems[0].tab) },
+        Box(Modifier.fillMaxWidth().height(66.dp)) {
+            NavSelectionPill(
+                visible = dragging,
+                centerX = animatedCenter,
+                widthPx = pillWidthPx,
+                topPx = pillTopPx,
             )
-            TabEntry(
-                item = tabItems[1],
-                active = selected == tabItems[1].tab,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(tabItems[1].tab) },
-            )
-            CenterNavButton(
-                icon = centerIcon,
-                description = centerDescription,
-                onClick = centerAction,
-            )
-            TabEntry(
-                item = tabItems[2],
-                active = selected == tabItems[2].tab,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(tabItems[2].tab) },
-            )
-            TabEntry(
-                item = tabItems[3],
-                active = selected == tabItems[3].tab,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(tabItems[3].tab) },
+            BottomNavRow(
+                selected = selected,
+                centerAction = centerAction,
+                centerIcon = centerIcon,
+                centerDescription = centerDescription,
+                onSelect = onSelect,
+                modifier = Modifier.fillMaxSize().then(gestureModifier),
             )
         }
+    }
+}
+
+@Composable
+private fun BottomNavRow(
+    selected: Tab,
+    centerAction: () -> Unit,
+    centerIcon: ImageVector,
+    centerDescription: String,
+    onSelect: (Tab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TabEntry(
+            item = tabItems[0],
+            active = selected == tabItems[0].tab,
+            modifier = Modifier.weight(1f),
+            onClick = { onSelect(tabItems[0].tab) },
+        )
+        TabEntry(
+            item = tabItems[1],
+            active = selected == tabItems[1].tab,
+            modifier = Modifier.weight(1f),
+            onClick = { onSelect(tabItems[1].tab) },
+        )
+        CenterNavButton(
+            icon = centerIcon,
+            description = centerDescription,
+            onClick = centerAction,
+        )
+        TabEntry(
+            item = tabItems[2],
+            active = selected == tabItems[2].tab,
+            modifier = Modifier.weight(1f),
+            onClick = { onSelect(tabItems[2].tab) },
+        )
+        TabEntry(
+            item = tabItems[3],
+            active = selected == tabItems[3].tab,
+            modifier = Modifier.weight(1f),
+            onClick = { onSelect(tabItems[3].tab) },
+        )
+    }
+}
+
+@Composable
+private fun NavSelectionPill(
+    visible: Boolean,
+    centerX: Float,
+    widthPx: Float,
+    topPx: Float,
+) {
+    val c = yumiColors
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(100)) + scaleIn(tween(160), initialScale = 0.82f),
+        exit = fadeOut(tween(90)) + scaleOut(tween(120), targetScale = 0.9f),
+        modifier = Modifier.offset {
+            IntOffset((centerX - widthPx / 2f).roundToInt(), topPx.roundToInt())
+        },
+    ) {
+        Box(
+            Modifier
+                .size(64.dp, 42.dp)
+                .liquidGlass(c.isDark, 21.dp, 1.1f, c.accent.copy(alpha = 0.32f), pressed = 1f)
+                .border(1.dp, c.accent.copy(alpha = 0.4f), RoundedCornerShape(21.dp)),
+        )
     }
 }
 
@@ -669,6 +789,7 @@ private fun TabEntry(
     onClick: () -> Unit,
 ) {
     val c = yumiColors
+    val interaction = remember { MutableInteractionSource() }
     val tint = androidx.compose.animation.animateColorAsState(
         targetValue = if (active) c.accent else c.textFaint,
         animationSpec = tween(220),
@@ -677,32 +798,21 @@ private fun TabEntry(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .liquidClickable(
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
                 onClick = onClick,
-                pressedScale = 0.92f,
-                glow = 0.06f,
-                radius = 14.dp,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(
-                    if (active) c.accent.copy(alpha = 0.13f) else Color.Transparent,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                item.icon,
-                contentDescription = item.label,
-                tint = tint,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-        Spacer(Modifier.height(2.dp))
+        Icon(
+            item.icon,
+            contentDescription = item.label,
+            tint = tint,
+            modifier = Modifier.size(19.dp),
+        )
+        Spacer(Modifier.height(3.dp))
         Text(
             item.label,
             style = MaterialTheme.typography.labelSmall,
@@ -712,7 +822,7 @@ private fun TabEntry(
         Spacer(Modifier.height(3.dp))
         Box(
             Modifier
-                .width(14.dp)
+                .width(16.dp)
                 .height(2.dp)
                 .clip(RoundedCornerShape(50))
                 .background(if (active) c.accent else Color.Transparent),
