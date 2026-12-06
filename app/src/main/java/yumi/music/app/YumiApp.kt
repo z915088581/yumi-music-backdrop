@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -86,8 +87,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -613,8 +616,8 @@ private fun BottomBar(
         }
     }
 
-    val pillWidthPx = with(density) { 108.dp.toPx() }
-    val pillTopPx = with(density) { 3.dp.toPx() }
+    val pillWidthPx = with(density) { 84.dp.toPx() }
+    val pillTopPx = with(density) { 4.dp.toPx() }
 
     val handleTabSelect: (Tab, Float) -> Unit = { tab, clickX ->
         onSelect(tab)
@@ -686,8 +689,8 @@ private fun BottomBar(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(82.dp)
-                    .liquidGlass(c.isDark, 40.dp, 1f, Color.Transparent, lift = true),
+                    .height(66.dp)
+                    .liquidGlass(c.isDark, 32.dp, 1f, Color.Transparent, lift = true),
             ) {
                 NavSelectionPill(
                     visible = pillReady && (dragging || tapPillVisible),
@@ -715,7 +718,7 @@ private fun BottomBar(
             .navigationBarsPadding(),
     ) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-        Box(Modifier.fillMaxWidth().height(82.dp)) {
+        Box(Modifier.fillMaxWidth().height(66.dp)) {
             NavSelectionPill(
                 visible = pillReady && (dragging || tapPillVisible),
                 centerX = pillCenter,
@@ -797,8 +800,8 @@ private fun NavSelectionPill(
     ) {
         Box(
             Modifier
-                .size(108.dp, 76.dp)
-                .liquidGlass(c.isDark, 38.dp, 1.2f, Color.Transparent, pressed = 1f),
+                .size(84.dp, 58.dp)
+                .liquidGlass(c.isDark, 29.dp, 1.2f, Color.Transparent, pressed = 1f),
         )
     }
 }
@@ -857,9 +860,24 @@ private fun TabEntry(
         label = "tabTint",
     ).value
     val iconSize by animateDpAsState(
-        targetValue = if (active) 23.dp else 19.dp,
+        targetValue = if (active) 27.dp else 19.dp,
         animationSpec = tween(220),
         label = "tabIconSize",
+    )
+    val labelSize by animateFloatAsState(
+        targetValue = if (active) 13f else 11f,
+        animationSpec = tween(220),
+        label = "tabLabelSize",
+    )
+    val underlineWidth by animateDpAsState(
+        targetValue = if (active) 26.dp else 16.dp,
+        animationSpec = tween(220),
+        label = "tabUnderlineWidth",
+    )
+    val underlineHeight by animateDpAsState(
+        targetValue = if (active) 3.dp else 2.dp,
+        animationSpec = tween(220),
+        label = "tabUnderlineHeight",
     )
     Column(
         modifier = modifier
@@ -905,15 +923,18 @@ private fun TabEntry(
         Spacer(Modifier.height(3.dp))
         Text(
             item.label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = labelSize.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            ),
             color = tint,
             maxLines = 1,
         )
         Spacer(Modifier.height(3.dp))
         Box(
             Modifier
-                .width(16.dp)
-                .height(2.dp)
+                .width(underlineWidth)
+                .height(underlineHeight)
                 .clip(RoundedCornerShape(50))
                 .background(if (active) c.accent else Color.Transparent),
         )
