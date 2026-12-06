@@ -613,7 +613,7 @@ private fun BottomBar(
         }
     }
 
-    val pillWidthPx = with(density) { 100.dp.toPx() }
+    val pillWidthPx = with(density) { 108.dp.toPx() }
     val pillTopPx = with(density) { 3.dp.toPx() }
 
     val handleTabSelect: (Tab, Float) -> Unit = { tab, clickX ->
@@ -686,8 +686,8 @@ private fun BottomBar(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(74.dp)
-                    .liquidGlass(c.isDark, 36.dp, 1f, Color.Transparent, lift = true),
+                    .height(82.dp)
+                    .liquidGlass(c.isDark, 40.dp, 1f, Color.Transparent, lift = true),
             ) {
                 NavSelectionPill(
                     visible = pillReady && (dragging || tapPillVisible),
@@ -715,7 +715,7 @@ private fun BottomBar(
             .navigationBarsPadding(),
     ) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-        Box(Modifier.fillMaxWidth().height(74.dp)) {
+        Box(Modifier.fillMaxWidth().height(82.dp)) {
             NavSelectionPill(
                 visible = pillReady && (dragging || tapPillVisible),
                 centerX = pillCenter,
@@ -797,8 +797,8 @@ private fun NavSelectionPill(
     ) {
         Box(
             Modifier
-                .size(100.dp, 68.dp)
-                .liquidGlass(c.isDark, 34.dp, 1.2f, Color.Transparent, pressed = 1f),
+                .size(108.dp, 76.dp)
+                .liquidGlass(c.isDark, 38.dp, 1.2f, Color.Transparent, pressed = 1f),
         )
     }
 }
