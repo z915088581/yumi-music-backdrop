@@ -576,8 +576,8 @@ private fun BottomBar(
         return best
     }
 
-    val pillWidthPx = with(density) { 72.dp.toPx() }
-    val pillTopPx = with(density) { 9.dp.toPx() }
+    val pillWidthPx = with(density) { 80.dp.toPx() }
+    val pillTopPx = with(density) { 6.dp.toPx() }
 
     val gestureModifier = Modifier
         .onSizeChanged { barWidth = it.width }
@@ -736,8 +736,8 @@ private fun NavSelectionPill(
     ) {
         Box(
             Modifier
-                .size(72.dp, 48.dp)
-                .liquidGlass(c.isDark, 24.dp, 1.2f, Color.Transparent, pressed = 1f),
+                .size(80.dp, 54.dp)
+                .liquidGlass(c.isDark, 27.dp, 1.2f, Color.Transparent, pressed = 1f),
         )
     }
 }
