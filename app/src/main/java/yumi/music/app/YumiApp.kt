@@ -613,8 +613,8 @@ private fun BottomBar(
         }
     }
 
-    val pillWidthPx = with(density) { 84.dp.toPx() }
-    val pillTopPx = with(density) { 4.dp.toPx() }
+    val pillWidthPx = with(density) { 92.dp.toPx() }
+    val pillTopPx = with(density) { 2.dp.toPx() }
 
     val handleTabSelect: (Tab, Float) -> Unit = { tab, clickX ->
         onSelect(tab)
@@ -797,8 +797,8 @@ private fun NavSelectionPill(
     ) {
         Box(
             Modifier
-                .size(84.dp, 58.dp)
-                .liquidGlass(c.isDark, 29.dp, 1.2f, Color.Transparent, pressed = 1f),
+                .size(92.dp, 62.dp)
+                .liquidGlass(c.isDark, 31.dp, 1.2f, Color.Transparent, pressed = 1f),
         )
     }
 }
