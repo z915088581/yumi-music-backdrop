@@ -576,8 +576,29 @@ private fun BottomBar(
         return best
     }
 
-    val pillWidthPx = with(density) { 80.dp.toPx() }
-    val pillTopPx = with(density) { 6.dp.toPx() }
+    val selectedTabIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
+    val pillAnim = remember { Animatable(0f) }
+    var pillReady by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(barWidth, selectedTabIndex, dragging) {
+        if (barWidth <= 0f) return@LaunchedEffect
+        if (!pillReady) {
+            pillAnim.snapTo(centerFor(selectedTabIndex))
+            pillReady = true
+            return@LaunchedEffect
+        }
+        if (!dragging) {
+            pillAnim.animateTo(
+                targetValue = centerFor(selectedTabIndex),
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 620f),
+            )
+        }
+    }
+
+    val pillWidthPx = with(density) { 84.dp.toPx() }
+    val pillTopPx = with(density) { 4.dp.toPx() }
+    val pillCenter = if (dragging) dragX else pillAnim.value
 
     val gestureModifier = Modifier
         .onSizeChanged { barWidth = it.width }
@@ -604,12 +625,18 @@ private fun BottomBar(
                     }
                 },
                 onDragEnd = {
-                    dragging = false
+                    scope.launch {
+                        pillAnim.snapTo(dragX)
+                        dragging = false
+                    }
                 },
                 onDragCancel = {
-                    dragging = false
-                    previewIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
-                    dragX = centerFor(previewIndex)
+                    scope.launch {
+                        pillAnim.snapTo(dragX)
+                        dragging = false
+                        previewIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
+                        dragX = centerFor(previewIndex)
+                    }
                 },
             )
         }
@@ -629,8 +656,8 @@ private fun BottomBar(
                     .liquidGlass(c.isDark, 32.dp, 1f, Color.Transparent, lift = true),
             ) {
                 NavSelectionPill(
-                    visible = dragging,
-                    centerX = dragX,
+                    visible = pillReady,
+                    centerX = pillCenter,
                     widthPx = pillWidthPx,
                     topPx = pillTopPx,
                 )
@@ -656,8 +683,8 @@ private fun BottomBar(
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
         Box(Modifier.fillMaxWidth().height(66.dp)) {
             NavSelectionPill(
-                visible = dragging,
-                centerX = dragX,
+                visible = pillReady,
+                centerX = pillCenter,
                 widthPx = pillWidthPx,
                 topPx = pillTopPx,
             )
@@ -736,8 +763,8 @@ private fun NavSelectionPill(
     ) {
         Box(
             Modifier
-                .size(80.dp, 54.dp)
-                .liquidGlass(c.isDark, 27.dp, 1.2f, Color.Transparent, pressed = 1f),
+                .size(84.dp, 58.dp)
+                .liquidGlass(c.isDark, 29.dp, 1.2f, Color.Transparent, pressed = 1f),
         )
     }
 }
