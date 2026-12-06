@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -533,6 +532,7 @@ private fun BottomBar(
     var previewIndex by remember {
         mutableStateOf(tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0))
     }
+    var dragX by remember { mutableStateOf(0f) }
 
     val centerIcon = when {
         player.song == null -> Icons.Rounded.Search
@@ -576,13 +576,8 @@ private fun BottomBar(
         return best
     }
 
-    val pillWidthPx = with(density) { 64.dp.toPx() }
-    val pillTopPx = with(density) { 12.dp.toPx() }
-    val animatedCenter by animateFloatAsState(
-        targetValue = centerFor(previewIndex),
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 620f),
-        label = "navSelection",
-    )
+    val pillWidthPx = with(density) { 72.dp.toPx() }
+    val pillTopPx = with(density) { 9.dp.toPx() }
 
     val gestureModifier = Modifier
         .onSizeChanged { barWidth = it.width }
@@ -591,6 +586,7 @@ private fun BottomBar(
                 onDragStart = { offset ->
                     val start = nearestIndex(offset.x)
                     previewIndex = start
+                    dragX = offset.x.coerceIn(centerFor(0), centerFor(3))
                     dragging = true
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val startTab = tabItems.getOrNull(start)?.tab
@@ -598,6 +594,7 @@ private fun BottomBar(
                 },
                 onDrag = { change, _ ->
                     change.consume()
+                    dragX = change.position.x.coerceIn(centerFor(0), centerFor(3))
                     val next = nearestIndex(change.position.x)
                     if (next != previewIndex) {
                         previewIndex = next
@@ -612,6 +609,7 @@ private fun BottomBar(
                 onDragCancel = {
                     dragging = false
                     previewIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
+                    dragX = centerFor(previewIndex)
                 },
             )
         }
@@ -632,7 +630,7 @@ private fun BottomBar(
             ) {
                 NavSelectionPill(
                     visible = dragging,
-                    centerX = animatedCenter,
+                    centerX = dragX,
                     widthPx = pillWidthPx,
                     topPx = pillTopPx,
                 )
@@ -659,7 +657,7 @@ private fun BottomBar(
         Box(Modifier.fillMaxWidth().height(66.dp)) {
             NavSelectionPill(
                 visible = dragging,
-                centerX = animatedCenter,
+                centerX = dragX,
                 widthPx = pillWidthPx,
                 topPx = pillTopPx,
             )
@@ -738,9 +736,8 @@ private fun NavSelectionPill(
     ) {
         Box(
             Modifier
-                .size(64.dp, 42.dp)
-                .liquidGlass(c.isDark, 21.dp, 1.1f, c.accent.copy(alpha = 0.32f), pressed = 1f)
-                .border(1.dp, c.accent.copy(alpha = 0.4f), RoundedCornerShape(21.dp)),
+                .size(72.dp, 48.dp)
+                .liquidGlass(c.isDark, 24.dp, 1.2f, Color.Transparent, pressed = 1f),
         )
     }
 }
