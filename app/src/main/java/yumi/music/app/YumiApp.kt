@@ -41,6 +41,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Share
@@ -106,6 +109,7 @@ private data class TabItem(val tab: Tab, val label: String, val icon: ImageVecto
 
 private val tabItems = listOf(
     TabItem(Tab.Listen, "聆听", Icons.Rounded.Radio),
+    TabItem(Tab.Search, "搜索", Icons.Rounded.Search),
     TabItem(Tab.Library, "我的", Icons.Rounded.Person),
     TabItem(Tab.Studio, "设置", Icons.Rounded.Settings),
 )
@@ -274,6 +278,8 @@ fun YumiApp(vm: YumiViewModel) {
                         BottomBar(
                             selected = tab,
                             onSelect = vm::selectTab,
+                            player = player,
+                            onTogglePlay = vm::togglePlay,
                         )
                     }
                 }
@@ -413,8 +419,14 @@ private fun AppContent(
     AnimatedContent(
         targetState = tab,
         transitionSpec = {
-            (fadeIn(tween(220)) + slideInVertically(tween(240)) { it / 18 }) togetherWith
-                (fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 18 })
+            val forward = targetState.ordinal >= initialState.ordinal
+            val enter = slideInHorizontally(tween(300)) { full ->
+                if (forward) full / 3 else -full / 3
+            } + fadeIn(tween(220))
+            val exit = slideOutHorizontally(tween(260)) { full ->
+                if (forward) -full / 4 else full / 4
+            } + fadeOut(tween(180))
+            enter togetherWith exit
         },
         label = "tab",
     ) { current ->
@@ -497,35 +509,76 @@ private fun AppContent(
 }
 
 @Composable
-private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
+private fun BottomBar(
+    selected: Tab,
+    onSelect: (Tab) -> Unit,
+    player: yumi.music.app.playback.PlaybackUiState,
+    onTogglePlay: () -> Unit,
+) {
     val c = yumiColors
+    val centerIcon = when {
+        player.song == null -> Icons.Rounded.Search
+        player.playing -> Icons.Rounded.Pause
+        else -> Icons.Rounded.PlayArrow
+    }
+    val centerDescription = when {
+        player.song == null -> "搜索歌曲"
+        player.playing -> "暂停"
+        else -> "播放"
+    }
+    val centerAction = {
+        if (player.song == null) onSelect(Tab.Search) else onTogglePlay()
+    }
+
     if (LocalGlassEnabled.current) {
-        // 玻璃模式：底栏浮起来变成一颗胶囊，不和页面硬切一刀
+        // 玻璃模式：底栏是一颗浮起来的胶囊，四个入口围绕中间播放键。
         Box(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(58.dp)
-                    .liquidGlass(c.isDark, 29.dp, 1f, Color.Transparent, lift = true),
+                    .height(66.dp)
+                    .liquidGlass(c.isDark, 32.dp, 1f, Color.Transparent, lift = true),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                tabItems.forEach { item ->
-                    TabEntry(
-                        item = item,
-                        active = item.tab == selected,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelect(item.tab) },
-                    )
-                }
+                TabEntry(
+                    item = tabItems[0],
+                    active = selected == tabItems[0].tab,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(tabItems[0].tab) },
+                )
+                TabEntry(
+                    item = tabItems[1],
+                    active = selected == tabItems[1].tab,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(tabItems[1].tab) },
+                )
+                CenterNavButton(
+                    icon = centerIcon,
+                    description = centerDescription,
+                    onClick = centerAction,
+                )
+                TabEntry(
+                    item = tabItems[2],
+                    active = selected == tabItems[2].tab,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(tabItems[2].tab) },
+                )
+                TabEntry(
+                    item = tabItems[3],
+                    active = selected == tabItems[3].tab,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(tabItems[3].tab) },
+                )
             }
         }
         return
     }
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -536,17 +589,74 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(60.dp),
+                .height(66.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabItems.forEach { item ->
-                TabEntry(
-                    item = item,
-                    active = item.tab == selected,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelect(item.tab) },
-                )
-            }
+            TabEntry(
+                item = tabItems[0],
+                active = selected == tabItems[0].tab,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(tabItems[0].tab) },
+            )
+            TabEntry(
+                item = tabItems[1],
+                active = selected == tabItems[1].tab,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(tabItems[1].tab) },
+            )
+            CenterNavButton(
+                icon = centerIcon,
+                description = centerDescription,
+                onClick = centerAction,
+            )
+            TabEntry(
+                item = tabItems[2],
+                active = selected == tabItems[2].tab,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(tabItems[2].tab) },
+            )
+            TabEntry(
+                item = tabItems[3],
+                active = selected == tabItems[3].tab,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelect(tabItems[3].tab) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CenterNavButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    val c = yumiColors
+    Box(
+        Modifier
+            .width(58.dp)
+            .fillMaxHeight(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(c.accent)
+                .liquidClickable(
+                    onClick = onClick,
+                    pressedScale = 0.9f,
+                    glow = 0.1f,
+                    radius = 23.dp,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = description,
+                tint = c.accentInk,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
@@ -559,7 +669,12 @@ private fun TabEntry(
     onClick: () -> Unit,
 ) {
     val c = yumiColors
-    Box(
+    val tint = androidx.compose.animation.animateColorAsState(
+        targetValue = if (active) c.accent else c.textFaint,
+        animationSpec = tween(220),
+        label = "tabTint",
+    ).value
+    Column(
         modifier = modifier
             .fillMaxHeight()
             .liquidClickable(
@@ -568,28 +683,40 @@ private fun TabEntry(
                 glow = 0.06f,
                 radius = 14.dp,
             ),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Box(
             Modifier
-                .size(44.dp, 30.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(30.dp)
+                .clip(RoundedCornerShape(9.dp))
                 .background(
-                    if (active) {
-                        if (c.isDark) Color(0x33FFFFFF) else Color(0xFFE5E5EA)
-                    } else {
-                        Color.Transparent
-                    },
+                    if (active) c.accent.copy(alpha = 0.13f) else Color.Transparent,
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 item.icon,
                 contentDescription = item.label,
-                tint = if (active) c.accent else c.textFaint,
-                modifier = Modifier.size(21.dp),
+                tint = tint,
+                modifier = Modifier.size(19.dp),
             )
         }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            item.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(3.dp))
+        Box(
+            Modifier
+                .width(14.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (active) c.accent else Color.Transparent),
+        )
     }
 }
 
