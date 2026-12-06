@@ -76,8 +76,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -565,23 +568,24 @@ private fun BottomBar(
         3 -> centerWidthPx + tabWidthPx * 3.5f
         else -> tabWidthPx * 0.5f
     }
-    fun nearestIndex(x: Float): Int {
-        var best = 0
-        var distance = Float.MAX_VALUE
-        for (i in 0..3) {
-            val d = abs(centerFor(i) - x)
-            if (d < distance) {
-                distance = d
-                best = i
-            }
+    // 用实际栏位边界判断，而不是栏位中心，避免手指已经在下一栏却还停在上一栏。
+    fun indexAt(x: Float): Int {
+        val secondEnd = tabWidthPx * 2f
+        val centerEnd = secondEnd + centerWidthPx
+        return when {
+            x < tabWidthPx -> 0
+            x < secondEnd -> 1
+            x < centerEnd -> if (x < secondEnd + centerWidthPx / 2f) 1 else 2
+            x < centerEnd + tabWidthPx -> 2
+            else -> 3
         }
-        return best
     }
 
     val selectedTabIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
     val pillAnim = remember { Animatable(0f) }
     var pillReady by remember { mutableStateOf(false) }
     var tapPillVisible by remember { mutableStateOf(false) }
+    var tapPillX by remember { mutableStateOf(0f) }
     var tapPulse by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
@@ -592,14 +596,14 @@ private fun BottomBar(
         }
     }
 
-    LaunchedEffect(barWidth, selectedTabIndex, dragging) {
+    LaunchedEffect(barWidth, selectedTabIndex, dragging, tapPillVisible) {
         if (barWidth <= 0f) return@LaunchedEffect
         if (!pillReady) {
             pillAnim.snapTo(centerFor(selectedTabIndex))
             pillReady = true
             return@LaunchedEffect
         }
-        if (!dragging) {
+        if (!dragging && !tapPillVisible) {
             pillAnim.animateTo(
                 targetValue = centerFor(selectedTabIndex),
                 animationSpec = spring(dampingRatio = 0.86f, stiffness = 620f),
@@ -607,26 +611,30 @@ private fun BottomBar(
         }
     }
 
-    val handleTabSelect: (Tab) -> Unit = { tab ->
-        val index = tabItems.indexOfFirst { it.tab == tab }.coerceAtLeast(0)
-        onSelect(tab)
-        tapPillVisible = true
-        tapPulse += 1
-        scope.launch {
-            if (!pillReady) pillAnim.snapTo(centerFor(index))
-        }
-    }
-
     val pillWidthPx = with(density) { 84.dp.toPx() }
     val pillTopPx = with(density) { 4.dp.toPx() }
-    val pillCenter = if (dragging) dragX else pillAnim.value
+
+    val handleTabSelect: (Tab, Float) -> Unit = { tab, clickX ->
+        onSelect(tab)
+        val half = pillWidthPx / 2f
+        val right = (barWidth - half).coerceAtLeast(half)
+        tapPillX = clickX.coerceIn(half, right)
+        tapPillVisible = true
+        tapPulse += 1
+    }
+
+    val pillCenter = when {
+        dragging -> dragX
+        tapPillVisible -> tapPillX
+        else -> pillAnim.value
+    }
 
     val gestureModifier = Modifier
         .onSizeChanged { barWidth = it.width }
         .pointerInput(barWidth) {
             detectDragGesturesAfterLongPress(
                 onDragStart = { offset ->
-                    val start = nearestIndex(offset.x)
+                    val start = indexAt(offset.x)
                     previewIndex = start
                     dragX = offset.x.coerceIn(centerFor(0), centerFor(3))
                     tapPillVisible = false
@@ -638,7 +646,7 @@ private fun BottomBar(
                 onDrag = { change, _ ->
                     change.consume()
                     dragX = change.position.x.coerceIn(centerFor(0), centerFor(3))
-                    val next = nearestIndex(change.position.x)
+                    val next = indexAt(change.position.x)
                     if (next != previewIndex) {
                         previewIndex = next
                         tabItems.getOrNull(next)?.tab?.let { target ->
@@ -730,7 +738,7 @@ private fun BottomNavRow(
     centerAction: () -> Unit,
     centerIcon: ImageVector,
     centerDescription: String,
-    onSelect: (Tab) -> Unit,
+    onSelect: (Tab, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -741,13 +749,13 @@ private fun BottomNavRow(
             item = tabItems[0],
             active = selected == tabItems[0].tab,
             modifier = Modifier.weight(1f),
-            onClick = { onSelect(tabItems[0].tab) },
+            onClickAt = { x -> onSelect(tabItems[0].tab, x) },
         )
         TabEntry(
             item = tabItems[1],
             active = selected == tabItems[1].tab,
             modifier = Modifier.weight(1f),
-            onClick = { onSelect(tabItems[1].tab) },
+            onClickAt = { x -> onSelect(tabItems[1].tab, x) },
         )
         CenterNavButton(
             icon = centerIcon,
@@ -758,13 +766,13 @@ private fun BottomNavRow(
             item = tabItems[2],
             active = selected == tabItems[2].tab,
             modifier = Modifier.weight(1f),
-            onClick = { onSelect(tabItems[2].tab) },
+            onClickAt = { x -> onSelect(tabItems[2].tab, x) },
         )
         TabEntry(
             item = tabItems[3],
             active = selected == tabItems[3].tab,
             modifier = Modifier.weight(1f),
-            onClick = { onSelect(tabItems[3].tab) },
+            onClickAt = { x -> onSelect(tabItems[3].tab, x) },
         )
     }
 }
@@ -834,10 +842,13 @@ private fun TabEntry(
     item: TabItem,
     active: Boolean,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+    onClickAt: (Float) -> Unit,
 ) {
     val c = yumiColors
     val interaction = remember { MutableInteractionSource() }
+    var tabLeftPx by remember { mutableStateOf(0f) }
+    var tabWidthPx by remember { mutableStateOf(0f) }
+    var downX by remember { mutableStateOf(Float.NaN) }
     val tint = androidx.compose.animation.animateColorAsState(
         targetValue = if (active) c.accent else c.textFaint,
         animationSpec = tween(220),
@@ -851,10 +862,34 @@ private fun TabEntry(
     Column(
         modifier = modifier
             .fillMaxHeight()
+            .onGloballyPositioned { coords ->
+                tabLeftPx = coords.positionInParent().x
+                tabWidthPx = coords.size.width.toFloat()
+            }
+            // 记录按下位置但不消费事件，让原有 clickable 继续负责点击。
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.forEach { change ->
+                            if (change.pressed && !change.previousPressed) {
+                                downX = change.position.x
+                            }
+                        }
+                    }
+                }
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    val localX = if (!downX.isNaN() && downX in 0f..tabWidthPx) {
+                        downX
+                    } else {
+                        tabWidthPx / 2f
+                    }
+                    onClickAt(tabLeftPx + localX)
+                },
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
