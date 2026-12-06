@@ -88,6 +88,7 @@ import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import yumi.music.app.design.AmbientBackdrop
 import yumi.music.app.design.LocalGlassBackdrop
@@ -579,7 +580,16 @@ private fun BottomBar(
     val selectedTabIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
     val pillAnim = remember { Animatable(0f) }
     var pillReady by remember { mutableStateOf(false) }
+    var tapPillVisible by remember { mutableStateOf(false) }
+    var tapPulse by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(tapPulse) {
+        if (tapPulse > 0) {
+            delay(320)
+            tapPillVisible = false
+        }
+    }
 
     LaunchedEffect(barWidth, selectedTabIndex, dragging) {
         if (barWidth <= 0f) return@LaunchedEffect
@@ -596,6 +606,16 @@ private fun BottomBar(
         }
     }
 
+    val handleTabSelect: (Tab) -> Unit = { tab ->
+        val index = tabItems.indexOfFirst { it.tab == tab }.coerceAtLeast(0)
+        onSelect(tab)
+        tapPillVisible = true
+        tapPulse += 1
+        scope.launch {
+            if (!pillReady) pillAnim.snapTo(centerFor(index))
+        }
+    }
+
     val pillWidthPx = with(density) { 84.dp.toPx() }
     val pillTopPx = with(density) { 4.dp.toPx() }
     val pillCenter = if (dragging) dragX else pillAnim.value
@@ -608,6 +628,7 @@ private fun BottomBar(
                     val start = nearestIndex(offset.x)
                     previewIndex = start
                     dragX = offset.x.coerceIn(centerFor(0), centerFor(3))
+                    tapPillVisible = false
                     dragging = true
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val startTab = tabItems.getOrNull(start)?.tab
@@ -625,12 +646,14 @@ private fun BottomBar(
                     }
                 },
                 onDragEnd = {
+                    tapPillVisible = false
                     scope.launch {
                         pillAnim.snapTo(dragX)
                         dragging = false
                     }
                 },
                 onDragCancel = {
+                    tapPillVisible = false
                     scope.launch {
                         pillAnim.snapTo(dragX)
                         dragging = false
@@ -656,7 +679,7 @@ private fun BottomBar(
                     .liquidGlass(c.isDark, 32.dp, 1f, Color.Transparent, lift = true),
             ) {
                 NavSelectionPill(
-                    visible = pillReady,
+                    visible = pillReady && (dragging || tapPillVisible),
                     centerX = pillCenter,
                     widthPx = pillWidthPx,
                     topPx = pillTopPx,
@@ -666,7 +689,7 @@ private fun BottomBar(
                     centerAction = centerAction,
                     centerIcon = centerIcon,
                     centerDescription = centerDescription,
-                    onSelect = onSelect,
+                    onSelect = handleTabSelect,
                     modifier = Modifier.fillMaxSize().then(gestureModifier),
                 )
             }
@@ -683,7 +706,7 @@ private fun BottomBar(
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
         Box(Modifier.fillMaxWidth().height(66.dp)) {
             NavSelectionPill(
-                visible = pillReady,
+                visible = pillReady && (dragging || tapPillVisible),
                 centerX = pillCenter,
                 widthPx = pillWidthPx,
                 topPx = pillTopPx,
@@ -693,7 +716,7 @@ private fun BottomBar(
                 centerAction = centerAction,
                 centerIcon = centerIcon,
                 centerDescription = centerDescription,
-                onSelect = onSelect,
+                onSelect = handleTabSelect,
                 modifier = Modifier.fillMaxSize().then(gestureModifier),
             )
         }
