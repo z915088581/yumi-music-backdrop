@@ -316,14 +316,12 @@ public class SkinStore {
     /** 音效模式 0关闭 1流行 2摇滚 3古典 4人声 */
     public int getEffect() {
         int v = sp.getInt(KEY_EFFECT, 0);
-        if (v < 0 || v > 7) v = 0;
+        if (v < 0 || v >= yumi.music.EffectPresets.COUNT) v = 0;
         return v;
     }
 
     public void setEffect(int v) {
-        // v363：弹窗有 8 个预设（0..7），旧代码把 5~7 当成越界重置为关闭，
-        // 所以选爵士/电子/低音后关闭弹窗再打开会“又没了”。
-        if (v < 0 || v > 7) v = 0;
+        if (v < 0 || v >= yumi.music.EffectPresets.COUNT) v = 0;
         sp.edit().putInt(KEY_EFFECT, v).apply();
     }
 

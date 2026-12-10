@@ -296,8 +296,6 @@ fun YumiApp(vm: YumiViewModel) {
                         BottomBar(
                             selected = tab,
                             onSelect = vm::selectTab,
-                            player = player,
-                            onTogglePlay = vm::togglePlay,
                         )
                     }
                 }
@@ -356,6 +354,8 @@ fun YumiApp(vm: YumiViewModel) {
                     onQueueClose = { vm.toggleQueue(false) },
                     onPlayIndex = { index -> vm.playFrom(player.queue, index) },
                     onAddToPlaylist = { actionSong = it },
+                    effectMode = player.effectMode,
+                    onEffect = vm::setEffect,
                 )
                 }
             }
@@ -530,8 +530,6 @@ private fun AppContent(
 private fun BottomBar(
     selected: Tab,
     onSelect: (Tab) -> Unit,
-    player: yumi.music.app.playback.PlaybackUiState,
-    onTogglePlay: () -> Unit,
 ) {
     val c = yumiColors
     val density = LocalDensity.current
@@ -543,47 +541,17 @@ private fun BottomBar(
     }
     var dragX by remember { mutableStateOf(0f) }
 
-    val centerIcon = when {
-        player.song == null -> Icons.Rounded.Search
-        player.playing -> Icons.Rounded.Pause
-        else -> Icons.Rounded.PlayArrow
-    }
-    val centerDescription = when {
-        player.song == null -> "搜索歌曲"
-        player.playing -> "暂停"
-        else -> "播放"
-    }
-    val centerAction = {
-        if (player.song == null) onSelect(Tab.Search) else onTogglePlay()
-    }
-
     LaunchedEffect(selected) {
         if (!dragging) {
             previewIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
         }
     }
 
-    // 四个 tab 等宽，中间固定 58dp；拖动时按手指 x 找最近的一栏。
-    val centerWidthPx = with(density) { 58.dp.toPx() }
-    val tabWidthPx = ((barWidth - centerWidthPx) / 4f).coerceAtLeast(1f)
-    fun centerFor(index: Int): Float = when (index) {
-        1 -> tabWidthPx * 1.5f
-        2 -> centerWidthPx + tabWidthPx * 2.5f
-        3 -> centerWidthPx + tabWidthPx * 3.5f
-        else -> tabWidthPx * 0.5f
-    }
+    // 四个 tab 等宽排满整条底栏；拖动时按手指 x 找最近的一栏。
+    val tabWidthPx = (barWidth / 4f).coerceAtLeast(1f)
+    fun centerFor(index: Int): Float = tabWidthPx * (index + 0.5f)
     // 用实际栏位边界判断，而不是栏位中心，避免手指已经在下一栏却还停在上一栏。
-    fun indexAt(x: Float): Int {
-        val secondEnd = tabWidthPx * 2f
-        val centerEnd = secondEnd + centerWidthPx
-        return when {
-            x < tabWidthPx -> 0
-            x < secondEnd -> 1
-            x < centerEnd -> if (x < secondEnd + centerWidthPx / 2f) 1 else 2
-            x < centerEnd + tabWidthPx -> 2
-            else -> 3
-        }
-    }
+    fun indexAt(x: Float): Int = (x / tabWidthPx).toInt().coerceIn(0, 3)
 
     val selectedTabIndex = tabItems.indexOfFirst { it.tab == selected }.coerceAtLeast(0)
     val currentSelected by rememberUpdatedState(selected)
@@ -700,9 +668,6 @@ private fun BottomBar(
                 )
                 BottomNavRow(
                     selected = selected,
-                    centerAction = centerAction,
-                    centerIcon = centerIcon,
-                    centerDescription = centerDescription,
                     onSelect = handleTabSelect,
                     modifier = Modifier.fillMaxSize().then(gestureModifier),
                 )
@@ -727,9 +692,6 @@ private fun BottomBar(
             )
             BottomNavRow(
                 selected = selected,
-                centerAction = centerAction,
-                centerIcon = centerIcon,
-                centerDescription = centerDescription,
                 onSelect = handleTabSelect,
                 modifier = Modifier.fillMaxSize().then(gestureModifier),
             )
@@ -740,9 +702,6 @@ private fun BottomBar(
 @Composable
 private fun BottomNavRow(
     selected: Tab,
-    centerAction: () -> Unit,
-    centerIcon: ImageVector,
-    centerDescription: String,
     onSelect: (Tab, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -750,35 +709,14 @@ private fun BottomNavRow(
         modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TabEntry(
-            item = tabItems[0],
-            active = selected == tabItems[0].tab,
-            modifier = Modifier.weight(1f),
-            onClickAt = { x -> onSelect(tabItems[0].tab, x) },
-        )
-        TabEntry(
-            item = tabItems[1],
-            active = selected == tabItems[1].tab,
-            modifier = Modifier.weight(1f),
-            onClickAt = { x -> onSelect(tabItems[1].tab, x) },
-        )
-        CenterNavButton(
-            icon = centerIcon,
-            description = centerDescription,
-            onClick = centerAction,
-        )
-        TabEntry(
-            item = tabItems[2],
-            active = selected == tabItems[2].tab,
-            modifier = Modifier.weight(1f),
-            onClickAt = { x -> onSelect(tabItems[2].tab, x) },
-        )
-        TabEntry(
-            item = tabItems[3],
-            active = selected == tabItems[3].tab,
-            modifier = Modifier.weight(1f),
-            onClickAt = { x -> onSelect(tabItems[3].tab, x) },
-        )
+        tabItems.forEach { item ->
+            TabEntry(
+                item = item,
+                active = selected == item.tab,
+                modifier = Modifier.weight(1f),
+                onClickAt = { x -> onSelect(item.tab, x) },
+            )
+        }
     }
 }
 
@@ -803,42 +741,6 @@ private fun NavSelectionPill(
                 .size(84.dp, 58.dp)
                 .liquidGlass(c.isDark, 29.dp, 1.2f, Color.Transparent, pressed = 1f),
         )
-    }
-}
-
-@Composable
-private fun CenterNavButton(
-    icon: ImageVector,
-    description: String,
-    onClick: () -> Unit,
-) {
-    val c = yumiColors
-    Box(
-        Modifier
-            .width(58.dp)
-            .fillMaxHeight(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(c.accent)
-                .liquidClickable(
-                    onClick = onClick,
-                    pressedScale = 0.9f,
-                    glow = 0.1f,
-                    radius = 23.dp,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = description,
-                tint = c.accentInk,
-                modifier = Modifier.size(22.dp),
-            )
-        }
     }
 }
 
@@ -1042,6 +944,11 @@ private fun SongActionSheet(
                     if (glass) {
                         Modifier
                             .liquidGlass(c.isDark, 28.dp, 1f, seedTint(song.name + song.artist, c.isDark))
+                            // 加一层奶白雾面：之前整块太透，背后歌词会直接穿过来
+                            .background(
+                                if (c.isDark) c.surface.copy(alpha = 0.46f)
+                                else Color.White.copy(alpha = 0.58f),
+                            )
                             .padding(top = 10.dp)
                     } else {
                         Modifier

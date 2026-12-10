@@ -17,7 +17,7 @@ android {
         targetSdk 35
         // 历史版本包统一 999999，安装器才允许低版本覆盖；新旧由 versionName 判断
         versionCode 999999
-        versionName "0.0.14"
+        versionName "0.0.15"
     }
 
     // 开源仓库不提交签名文件：本地放置 yumi.keystore + keystore.properties 时走正式签名，
@@ -90,6 +90,9 @@ dependencies {
     implementation 'androidx.compose.foundation:foundation'
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
+
+    // 播放内核：media3 / ExoPlayer，用于接入 bwaudiofx 的软件 DSP 音频处理器
+    implementation 'androidx.media3:media3-exoplayer:1.2.1'
 
     // 液态玻璃：Kyant0/AndroidLiquidGlass 的 Backdrop 引擎（Apache-2.0）
     implementation 'io.github.kyant0:backdrop:1.0.0'

@@ -239,10 +239,11 @@ public class MusicService extends Service {
         // v421：后台服务先启动时也要能进入崩溃恢复页。
         CrashHandler.install(this);
         try { YLog.init(this); } catch (Throwable t) { }
-        player = new SysPlayer();
+        player = new SysPlayer(this);
         playbackState = new PlaybackStateStore(this);
         try {
             yumi.music.store.SkinStore ss = new yumi.music.store.SkinStore(this);
+            effectMode = ss.getEffect();
             autoCacheOn = ss.isAutoCacheOn();
             autoCacheMin = ss.getAutoCacheMin();
             autoCacheCount = ss.getAutoCacheCount();
@@ -1307,16 +1308,27 @@ public class MusicService extends Service {
         Notification.Builder b = new Notification.Builder(this);
         if (rich) {
             ensureNotificationChannel(b);
-            b.setSmallIcon(android.R.drawable.ic_media_play)
+            b.setSmallIcon(R.drawable.ic_stat_music)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setShowWhen(false)
                     .setPriority(Notification.PRIORITY_LOW)
+                    .setCategory(Notification.CATEGORY_TRANSPORT)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setContentIntent(openAppPendingIntent())
                     .setContent(buildStatusRemoteViews(ac, s, title, artist))
                     .setTicker(title + (artist.length() > 0 ? " · " + artist : ""))
                     .setContentTitle(title)
                     .setContentText(artist);
+            // Android 12+：让系统给整张通知做背景模糊，玻璃卡片才真的“透”。
+            // setBackgroundBlurRadius 是系统隐藏 API，只能反射调用，失败就退回静态玻璃底。
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                try {
+                    java.lang.reflect.Method m = Notification.Builder.class
+                            .getMethod("setBackgroundBlurRadius", int.class);
+                    m.invoke(b, 140);
+                } catch (Throwable ignored) { }
+            }
         } else {
             // 静默前台通知：透明图标、无文字、无声音，只用于保住 Service 不被系统回收。
             // 与媒体条共用同一通知渠道，避免同一个前台通知 id 切换渠道时旧通知残留。
@@ -1348,7 +1360,8 @@ public class MusicService extends Service {
         rv.setViewVisibility(R.id.nsLyric,
                 lyric.length() > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
         try {
-            rv.setTextColor(R.id.nsLyric, ac);
+            // 玻璃卡片是浅色底，强调色过亮时压暗，保证歌词在奶白底上可读
+            rv.setTextColor(R.id.nsLyric, readableOnLight(ac));
         } catch (Throwable t) {
         }
         int coverSize = (int) (48 * getResources().getDisplayMetrics().density);
@@ -1370,6 +1383,16 @@ public class MusicService extends Service {
         rv.setOnClickPendingIntent(R.id.nsPlay, servicePendingIntent(102, CMD_TOGGLE));
         rv.setOnClickPendingIntent(R.id.nsNext, servicePendingIntent(103, CMD_NEXT));
         return rv;
+    }
+
+    /** 把强调色压到在浅色玻璃上仍然清晰可读的亮度。 */
+    private static int readableOnLight(int color) {
+        int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+        double lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0;
+        if (lum <= 0.52) return color;
+        double k = 0.52 / lum;
+        r = (int) (r * k); g = (int) (g * k); b = (int) (b * k);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     private PendingIntent servicePendingIntent(int request, String action) {

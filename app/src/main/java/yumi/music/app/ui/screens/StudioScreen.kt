@@ -55,8 +55,27 @@ import yumi.music.app.ui.components.Label
 import yumi.music.app.ui.components.YumiPill
 import java.io.File
 
-private val effectOptions = listOf(
-    "关闭", "流行", "摇滚", "古典", "人声", "爵士", "电子", "低音",
+/** 音效档位：与 bwaudiofx 的 16 组预设一一对应，名字直接取内核表。 */
+private val effectOptions: List<String> = yumi.music.EffectPresets.NAMES.toList()
+
+/** 每档的听感提示，列表里直接说明「切了会变成什么样」。 */
+private val effectHints = listOf(
+    "不处理，原始文件",
+    "轻压缩，动态更整",
+    "苹果耳机曲线",
+    "人声靠前，低频收敛",
+    "厚暖，低频饱满",
+    "干净中性，细节多",
+    "胆机暖厚，柔化高频",
+    "暗、糊、带颗粒",
+    "中频凹，声场外扩",
+    "低频 +11dB",
+    "人声凸出，低频让位",
+    "高频亮，齿音收敛",
+    "解析与声场兼顾",
+    "影院级低频与包围",
+    "宽度 2.0，左右撑开",
+    "压掉 9kHz 毛刺",
 )
 
 private val speedOptions = listOf(
@@ -128,6 +147,23 @@ fun StudioScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = c.textDim,
             )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.accent,
+                    modifier = Modifier
+                        .yumiPanel(radius = 50.dp, solid = c.accent.copy(alpha = 0.14f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "音频内核 media3 · bwaudiofx",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textFaint,
+                )
+            }
             Spacer(Modifier.height(6.dp))
         }
 
@@ -173,7 +209,10 @@ fun StudioScreen(
                 title = "默认音质",
                 desc = "取流失败时会自动按音质档位降级，再跨源匹配免费版本。",
             ) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     qualityLabels.forEachIndexed { index, label ->
                         YumiPill(
                             text = label,
@@ -251,23 +290,41 @@ private fun AudioEffectCard(
     SettingCard(
         number = "03",
         title = "音频效果",
-        desc = "均衡器预设与播放倍速，选中立即生效。",
+        desc = "16 组调音曲线，选中立即生效；切换时不会有爆音。",
     ) {
-        Text("均衡预设", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            effectOptions.forEachIndexed { index, label ->
-                YumiPill(
-                    text = label,
-                    selected = index == effectMode,
-                    onClick = { onEffect(index) },
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "当前音效",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textFaint,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = effectOptions.getOrElse(effectMode) { "原声直出" },
+                style = MaterialTheme.typography.titleSmall,
+                color = c.accent,
+            )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
+        // 两列网格：16 档一次铺开，每格带一句听感说明，不再是一排挤在一起的小药丸
+        effectOptions.chunked(2).forEachIndexed { rowIndex, pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEachIndexed { col, label ->
+                    val index = rowIndex * 2 + col
+                    EffectCell(
+                        index = index,
+                        label = label,
+                        hint = effectHints.getOrElse(index) { "" },
+                        selected = index == effectMode,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onEffect(index) },
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            if (rowIndex < effectOptions.chunked(2).lastIndex) Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.height(18.dp))
         Text("播放速度", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
         Spacer(Modifier.height(8.dp))
         FlowRow(
@@ -282,6 +339,52 @@ private fun AudioEffectCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun EffectCell(
+    index: Int,
+    label: String,
+    hint: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val c = yumiColors
+    Column(
+        modifier
+            .yumiPanel(
+                radius = 16.dp,
+                tint = if (selected) c.accent.copy(alpha = 0.9f) else Color.Transparent,
+                solid = if (selected) c.accent.copy(alpha = 0.16f) else c.raised.copy(alpha = 0.55f),
+            )
+            .liquidClickable(onClick = onClick, pressedScale = 0.97f, glow = 0.06f, radius = 16.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = (index + 1).toString().padStart(2, '0'),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) c.accent else c.textFaint,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (selected) c.text else c.textDim,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = c.textFaint,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 
